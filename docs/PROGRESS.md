@@ -7,38 +7,31 @@ Template: `/front` (Veylix static export). App: repository root. Local URL: http
 
 | Phase | What | Status |
 |---|---|---|
-| 0 | Project, packages, template inventory, theme, animation system, layouts, components, login, error pages | **In progress** (docs TEMPLATE_MAP / ANIMATIONS still to write) |
-| 1 | Auth, settings, lookups, roles and permissions, users, departments, designations, audit foundation | In progress (engine done; screens and tests pending) |
-| 2 | Suppliers, airlines, currencies, exchange rates, customers | Not started |
-| 3 | Bookings (calculator, invoice numbers, form, payments, stages, duplicate, lists, detail) | Not started |
-| 4 | Documents, Flight Details uploads, drafts and draft types | Not started |
-| 5 | Inquiries + public API, follow-ups, notifications, reminders, scheduler | Not started |
-| 6 | Performance, graphs, targets, dashboard widgets | Not started (dashboard view + services already written) |
-| 7 | Attendance, leave, penalties, deposits, advances, salary | Not started |
+| 0 | Project, packages, theme, animation system, layouts, components, login, error pages | Done (TEMPLATE_MAP.md / ANIMATIONS.md written in phase 10) |
+| 1 | Auth, settings, lookups, roles and permission grid, users, departments, designations, audit foundation | Done |
+| 2 | Suppliers, airlines, currencies, exchange rates, customers | Done |
+| 3 | Bookings: calculator, invoice numbers, form, payments, receipts, requests, stages, duplicate, lists, detail | Done |
+| 4 | Documents (local + Cloudinary drivers), Flight Details images, drafts and draft types | Done |
+| 5 | Inquiries + public API, follow-ups and tags, notifications, reminders, due alerts, Discord, scheduler | Done |
+| 6 | Performance board, graphs, targets, dashboard widgets | In progress |
+| 7 | Attendance screen, leave, restrictions and penalties, deposits, advances, salary, my/team salary | Not started (attendance recording + leave:rollover already done) |
 | 8 | Supplier ledger, bank reconciliation | Not started |
-| 9 | Audit UI, settings polish, responsive pass | Not started |
-| 10 | Demo seeder, docs, full test and static-analysis run | Not started |
+| 9 | Audit UI + archive tab, settings polish, responsive pass | Not started |
+| 10 | Demo seeder, docs (REQUIREMENTS, ADJUSTING, RUNBOOK, CHANGELOG, TEMPLATE_MAP, ANIMATIONS), Larastan, full run | Not started |
 
-## Done so far
+Each finished phase is a git commit `phase N: ...`. Run `php artisan test` (Pest, SQLite in memory).
 
-- Packages: dompdf, maatwebsite/excel, cloudinary SDK, mews/purifier, larastan, Laravel Boost. Chart.js and Quill served locally.
-- `php artisan template:recolor`: copies the template CSS/JS/font to `public/assets/template/` and re-colours every warm colour to blue.
-- `public/assets/app/`: `theme.css` (tokens), `app.css` (new components), `animations.css` + `animations.js` (`data-anim` API, route bar, scenes), `app.js` (toasts, menus, dialogs, tabs, clock, polling), `charts.js`.
-- Blade: `layouts/app`, `layouts/auth`, sidebar/top bar partials, components (card, page-header, stat-card, table, th, form/*, badge, button, modal, confirm-delete, filters, tabs, chart, flash, empty-state, can, icon, anim/*, scenes/*), error pages 403/404/419/500/503.
-- Database: all tables from section 22 (4 migrations), audit-log immutability triggers (MySQL + SQLite).
-- All 46 models with relations, casts and scopes. Enums. `Money`, `Settings`, `Lookup`, `PermissionMap`.
-- Access engine: `PermissionService` (role grid cache), `ScopeResolver` (own/team/all), `EnsurePermission` middleware, `ScopedPolicy`, `OperationNotAllowed` (pop-up + redirect / JSON 403 + audit), `@perm` directive.
-- Audit: `AuditLogger` + `Auditable` trait.
-- Sign-in (throttle 5/min, login history, attendance check-in/out, forced password change), profile, notifications, public inquiry API endpoint.
-- Seeders: settings, lookups, features, roles + default grid, currencies, departments, designations, draft types, Creator from `.env`.
-- Verified in the browser: login page and app shell render in blue/white with no console errors.
+## How the pieces fit (for the next session)
 
-## Next
+- Routes: `routes/{web,api,sales,people,finance,admin}.php`. Area files are loaded in `bootstrap/app.php` inside `web+auth+app`. `Route::crud()` macro (AppServiceProvider) makes the standard List/Add/Edit/Delete-confirm routes.
+- Permissions: every route name must resolve in `config/permissions.php` (resources + suffix rules + custom). `EnsurePermission` denies anything unmapped. `RouteMapCompletenessTest` and `PermissionMatrixTest` enforce it; when you add a route with `{id}` parameters add a fixture in `tests/Support/RouteProbe.php`.
+- Data scope: `->visibleTo($user)` (trait `VisibleToUser`, owner column per model) and `$record->isVisibleTo($user)`. Policies: `ScopedPolicy`, `BookingPolicy`, `UserPolicy`.
+- Simple CRUD modules extend `App\Http\Controllers\ResourceController` and share `resources/views/crud/*`.
+- Money: `App\Support\Money` (bcmath). Settings: `Settings::get()`. Lookups: `Lookup::options()`.
+- Dates: `date` columns compare with `whereDate()` (SQLite stores `Y-m-d 00:00:00`); compare dates as strings, not Carbon instants across time zones.
+- Views that extend `layouts.app` cannot use the `$shell*` variables (they are composed for the layout only).
 
-1. Phase 1 screens: roles (grid), users, departments, designations, settings, lookups; policies; tests (route-map completeness, permission matrix).
-2. Then phases 2 to 10 in order.
-
-## Notes for the next session
+## Notes
 
 - Local admin sign-in is in `.env` (`ADMIN_EMAIL`, `ADMIN_PASSWORD`).
-- Writing PHP through shell heredocs is unreliable on this machine; create files with the editor tools.
+- Writing PHP through bash heredocs/sed is unreliable on this machine; use the editor tools or `php -r` replacements.

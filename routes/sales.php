@@ -9,7 +9,9 @@ use App\Http\Controllers\Sales\DraftTypeController;
 use App\Http\Controllers\Sales\FollowUpController;
 use App\Http\Controllers\Sales\InquiryController;
 use App\Http\Controllers\Sales\PaymentController;
+use App\Http\Controllers\Sales\PerformanceController;
 use App\Http\Controllers\Sales\SupplierController;
+use App\Http\Controllers\Sales\TargetController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -70,3 +72,11 @@ Route::crud('draft-types', DraftTypeController::class);
 Route::crud('inquiries', InquiryController::class, ['only' => ['index', 'show', 'edit', 'update', 'delete', 'destroy']]);
 Route::crud('followups', FollowUpController::class);
 Route::post('followups/{id}/complete', [FollowUpController::class, 'complete'])->whereNumber('id')->name('followups.complete');
+
+// Performance, graphs and targets
+Route::get('performance', [PerformanceController::class, 'index'])->name('performance.index');
+Route::get('performance/graph', [PerformanceController::class, 'graph'])->name('performance.graph');
+Route::get('performance/agents/{id}', [PerformanceController::class, 'agent'])->whereNumber('id')->name('performance.agent');
+Route::get('targets', [TargetController::class, 'index'])->name('targets.index');
+Route::get('targets/create', [TargetController::class, 'create'])->name('targets.create');
+Route::post('targets', [TargetController::class, 'store'])->name('targets.store');
