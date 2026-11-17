@@ -2,10 +2,13 @@
 
 namespace Tests\Support;
 
+use App\Models\Airline;
+use App\Models\Customer;
 use App\Models\Department;
 use App\Models\Designation;
 use App\Models\LookupValue;
 use App\Models\Role;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Notifications\PortalNotification;
 use App\Support\PermissionMap;
@@ -128,6 +131,9 @@ class RouteProbe
             'people.users' => fn () => User::factory()->create(['reports_to_id' => $this->actor->id])->id,
             'people.departments' => fn () => Department::query()->create(['name' => 'Probe department'])->id,
             'people.designations' => fn () => Designation::query()->create(['name' => 'Probe designation'])->id,
+            'sales.suppliers' => fn () => Supplier::query()->create(['name' => 'Probe supplier', 'billing_currency' => 'GBP'])->id,
+            'sales.airlines' => fn () => Airline::query()->create(['code' => 'PB', 'name' => 'Probe Air'])->id,
+            'sales.customers' => fn () => Customer::query()->create(['name' => 'Probe Customer', 'phone' => '+44 7700 900999'])->id,
             'admin.lookups' => fn () => LookupValue::query()->create(['group' => 'titles', 'key' => 'probe', 'label' => 'Probe', 'sort' => 999])->id,
             'profile.photo' => fn () => $this->actor->id,
             'notifications' => function (): string {

@@ -128,6 +128,9 @@ return [
         'people.penalties.cancel' => ['restriction', 'update'],
         'people.salaries.preview' => ['salary', 'create'],
 
+        // Exchange rates
+        'finance.rates.currency' => ['exchange_rate', 'create'],
+
         // Supplier ledger
         'finance.ledger.statement' => ['supplier_ledger', 'view'],
         'finance.ledger.excel' => ['supplier_ledger', 'view'],
