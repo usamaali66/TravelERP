@@ -114,7 +114,7 @@
                 {{-- Part 4: Flight Details (rich text) --}}
                 <x-card title="Flight Details" subtitle="The itinerary the customer sees.">
                     <div class="c-field span-full {{ $errors->has('flight_details') ? 'has-error' : '' }}">
-                        <div id="flight-details-editor" class="rich-editor">{!! old('flight_details', $booking->flight_details) !!}</div>
+                        <div id="flight-details-editor" class="rich-editor" @if ($booking->exists && auth()->user()->canDo('document', 'create')) data-image-url="{{ route('sales.documents.flight-image', $booking->id) }}" @endif>{!! old('flight_details', $booking->flight_details) !!}</div>
                         <textarea name="flight_details" id="flight_details" hidden>{{ old('flight_details', $booking->flight_details) }}</textarea>
                         <span class="c-form-error">@error('flight_details'){{ $message }}@enderror</span>
                     </div>

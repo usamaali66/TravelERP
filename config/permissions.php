@@ -107,6 +107,7 @@ return [
 
         // Documents
         'sales.documents.preview' => ['document', 'view'],
+        'sales.documents.flight-image' => [['booking', 'view'], ['document', 'create']],
 
         // Drafts
         'sales.drafts.status' => ['booking_draft', 'update'],

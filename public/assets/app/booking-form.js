@@ -209,7 +209,32 @@
     var quill = new Quill(editorEl, {
       theme: 'snow',
       placeholder: 'Itinerary, baggage, check-in notes…',
-      modules: { toolbar: [[{ header: [2, 3, 4, false] }], ['bold', 'italic', 'underline'], [{ list: 'ordered' }, { list: 'bullet' }], ['link', 'image'], ['clean']] }
+      modules: { toolbar: { container: [[{ header: [2, 3, 4, false] }], ['bold', 'italic', 'underline'], [{ list: 'ordered' }, { list: 'bullet' }], ['link', 'image'], ['clean']], handlers: { image: uploadImage } } }
+    });
+
+    /* Images go through the document storage (category flight_details), never inline base64. */
+    function uploadImage() {
+      var url = editorEl.getAttribute('data-image-url');
+      if (!url) { YF.toast('Save the booking first, then add images to the Flight Details.', 'error'); return; }
+      var picker = document.createElement('input');
+      picker.type = 'file';
+      picker.accept = 'image/png,image/jpeg,image/webp,image/gif';
+      picker.addEventListener('change', function () {
+        if (!picker.files.length) { return; }
+        var data = new FormData();
+        data.append('image', picker.files[0]);
+        YF.request(url, { method: 'POST', body: data }).then(function (res) {
+          if (!res.ok) { YF.toast((res.data && res.data.message) || 'The image could not be uploaded.', 'error'); return; }
+          var range = quill.getSelection(true);
+          quill.insertEmbed(range ? range.index : quill.getLength(), 'image', res.data.url, 'user');
+        });
+      });
+      picker.click();
+    }
+    // Pasted images are uploaded too instead of being stored inline.
+    quill.root.addEventListener('paste', function (e) {
+      var items = (e.clipboardData && e.clipboardData.files) || [];
+      if (items.length && /^image\//.test(items[0].type)) { e.preventDefault(); YF.toast('Use the image button to add pictures.'); }
     });
     form.addEventListener('submit', function () {
       var html = quill.root.innerHTML;

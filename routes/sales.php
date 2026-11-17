@@ -3,6 +3,9 @@
 use App\Http\Controllers\Sales\AirlineController;
 use App\Http\Controllers\Sales\BookingController;
 use App\Http\Controllers\Sales\CustomerController;
+use App\Http\Controllers\Sales\DocumentController;
+use App\Http\Controllers\Sales\DraftController;
+use App\Http\Controllers\Sales\DraftTypeController;
 use App\Http\Controllers\Sales\PaymentController;
 use App\Http\Controllers\Sales\SupplierController;
 use Illuminate\Support\Facades\Route;
@@ -40,3 +43,23 @@ Route::controller(PaymentController::class)->name('payments.')->group(function (
     Route::post('payments/{id}/resend', 'resend')->whereNumber('id')->name('resend');
     Route::get('payments/{id}/receipt', 'receipt')->whereNumber('id')->name('receipt');
 });
+
+// Documents (served through the app, never by storage URL)
+Route::controller(DocumentController::class)->name('documents.')->group(function (): void {
+    Route::post('bookings/{booking}/documents', 'store')->whereNumber('booking')->name('store');
+    Route::post('bookings/{booking}/flight-image', 'flightImage')->whereNumber('booking')->name('flight-image');
+    Route::get('documents/{id}', 'show')->whereNumber('id')->name('show');
+    Route::get('documents/{id}/preview', 'preview')->whereNumber('id')->name('preview');
+    Route::get('documents/{id}/edit', 'edit')->whereNumber('id')->name('edit');
+    Route::put('documents/{id}', 'update')->whereNumber('id')->name('update');
+    Route::get('documents/{id}/delete', 'delete')->whereNumber('id')->name('delete');
+    Route::delete('documents/{id}', 'destroy')->whereNumber('id')->name('destroy');
+});
+
+// Booking drafts and draft types
+Route::crud('drafts', DraftController::class, ['only' => ['index', 'create', 'store', 'show', 'edit', 'update', 'delete', 'destroy']]);
+Route::post('drafts/{id}/status', [DraftController::class, 'status'])->whereNumber('id')->name('drafts.status');
+Route::post('drafts/{id}/apply', [DraftController::class, 'apply'])->whereNumber('id')->name('drafts.apply');
+Route::get('drafts/{id}/print', [DraftController::class, 'print'])->whereNumber('id')->name('drafts.print');
+Route::post('drafts/{id}/email', [DraftController::class, 'email'])->whereNumber('id')->name('drafts.email');
+Route::crud('draft-types', DraftTypeController::class);

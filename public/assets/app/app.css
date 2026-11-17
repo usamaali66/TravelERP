@@ -399,3 +399,31 @@ textarea.mono, .segments { font-family: ui-monospace, Consolas, monospace; font-
 .paid-share { display: grid; gap: 8px; padding: 14px 16px; margin-bottom: 14px; border-radius: 16px; background: var(--surface-2); }
 .paid-share .progress-track { height: 9px; }
 @media (max-width: 899px) { .boarding-pass { grid-template-columns: 1fr; } .bp-stub { border-left: 0; border-top: 2px dashed #b9d0fb; } .bp-stub::before, .bp-stub::after { display: none; } .bp-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bp-route strong { font-size: 22px; } }
+
+/* ---------- Documents ---------- */
+.dropzone-form { display: grid; gap: 10px; margin-bottom: 18px; }
+.dropzone { position: relative; display: grid; justify-items: center; gap: 6px; padding: 26px 18px; border: 2px dashed #b9d0fb; border-radius: 18px; background: var(--primary-50); color: var(--primary-700); text-align: center; cursor: pointer; }
+.dropzone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.dropzone .icon { width: 28px; height: 28px; }
+.dropzone small { color: var(--ink-muted); }
+.drop-progress { position: relative; width: min(360px, 100%); margin-top: 8px; }
+.drop-progress .progress-fill { transform-origin: left center; transform: scaleX(0); transition: transform 200ms linear; animation: none !important; }
+.drop-plane { position: absolute; top: -14px; left: 0; margin-left: -9px; color: var(--primary); transition: left 200ms linear; }
+.folder-title { display: flex; align-items: center; gap: 8px; margin: 18px 0 10px; }
+.doc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.doc-card { display: grid; gap: 8px; padding: 10px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--border); }
+.doc-thumb { display: grid; place-items: center; height: 120px; border-radius: 12px; background: #fff; overflow: hidden; color: var(--primary); }
+.doc-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform var(--dur) var(--ease); }
+.doc-thumb:hover img { transform: scale(1.04); }
+.doc-thumb .icon { width: 34px; height: 34px; }
+.doc-meta { display: grid; gap: 2px; min-width: 0; }
+.doc-meta strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-meta small { color: var(--ink-muted); font-size: 12px; }
+
+/* ---------- Drafts ---------- */
+.draft-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
+.draft-card { position: relative; display: block; height: 170px; text-decoration: none; color: inherit; }
+.draft-card .sheet { position: absolute; inset: 0; border-radius: 16px; background: #fff; border: 1px solid var(--border); box-shadow: var(--shadow); }
+.draft-card .sheet.front { display: grid; align-content: start; gap: 6px; padding: 16px; }
+.draft-card .sheet.front .icon { color: var(--primary); width: 22px; height: 22px; }
+.draft-values td { padding: 9px 10px; background: transparent !important; border-bottom: 1px solid var(--border); }

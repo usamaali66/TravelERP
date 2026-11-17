@@ -8,6 +8,7 @@ use App\Services\Access\ScopeResolver;
 use App\Support\Lookup;
 use App\Support\Settings;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Storage;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -24,6 +25,10 @@ abstract class TestCase extends BaseTestCase
         Settings::flush();
         Lookup::flush();
         app(ScopeResolver::class)->forgetTeams();
+
+        // Uploads never touch the real disks during tests.
+        Storage::fake('local');
+        Storage::fake('public');
     }
 
     /**

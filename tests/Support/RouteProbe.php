@@ -7,12 +7,16 @@ use App\Models\Booking;
 use App\Models\Customer;
 use App\Models\Department;
 use App\Models\Designation;
+use App\Models\DraftType;
 use App\Models\LookupValue;
 use App\Models\Role;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Notifications\PortalNotification;
+use App\Services\Booking\DraftService;
+use App\Services\Documents\DocumentService;
 use App\Support\PermissionMap;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use RuntimeException;
@@ -152,6 +156,18 @@ class RouteProbe
                 'amount' => '10.00', 'currency' => 'GBP', 'exchange_rate' => 1, 'amount_gbp' => '10.00',
                 'method' => 'bank_transfer', 'source' => 'bank_transfer', 'paid_at' => now()->toDateString(),
             ])->id,
+            'sales.documents.store' => fn () => $this->booking()->id,
+            'sales.documents.flight-image' => fn () => $this->booking()->id,
+            'sales.documents' => fn () => app(DocumentService::class)->upload($this->booking(), UploadedFile::fake()->image('probe.jpg'), 'visa', $this->actor)->id,
+            'sales.drafts.create' => fn () => null,
+            'sales.drafts' => fn () => app(DraftService::class)->create(
+                $this->booking(),
+                DraftType::query()->where('slug', DraftType::DATE_CHANGE)->firstOrFail(),
+                ['old_departure_date' => '2026-01-01', 'new_departure_date' => '2026-02-01'],
+                null,
+                $this->actor,
+            )->id,
+            'sales.draft-types' => fn () => DraftType::query()->create(['name' => 'Probe type', 'slug' => 'probe-type', 'fields_schema' => [['key' => 'notes', 'label' => 'Notes', 'type' => 'textarea', 'required' => false]]])->id,
             'admin.lookups' => fn () => LookupValue::query()->create(['group' => 'titles', 'key' => 'probe', 'label' => 'Probe', 'sort' => 999])->id,
             'profile.photo' => fn () => $this->actor->id,
             'notifications' => function (): string {
