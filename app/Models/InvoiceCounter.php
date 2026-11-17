@@ -2,8 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 class InvoiceCounter extends BaseModel
 {
+    use HasFactory;
+
     public const BOOKING = 'booking';
 
     public const DRAFT = 'draft';

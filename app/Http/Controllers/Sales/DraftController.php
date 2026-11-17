@@ -196,8 +196,9 @@ class DraftController extends Controller
     {
         $files = [];
         foreach ($type->fields() as $field) {
-            if ($field['type'] === 'file' && $request->hasFile('data.'.$field['key'])) {
-                $files[$field['key']] = $request->file('data.'.$field['key']);
+            $file = $field['type'] === 'file' ? $request->file('data.'.$field['key']) : null;
+            if ($file instanceof UploadedFile) {
+                $files[$field['key']] = $file;
             }
         }
 

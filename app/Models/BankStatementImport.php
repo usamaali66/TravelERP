@@ -3,12 +3,13 @@
 namespace App\Models;
 
 use App\Traits\Auditable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class BankStatementImport extends BaseModel
 {
-    use Auditable;
+    use Auditable, HasFactory;
 
     /** @return BelongsTo<BankAccount, $this> */
     public function account(): BelongsTo

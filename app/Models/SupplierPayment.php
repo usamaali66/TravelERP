@@ -38,6 +38,6 @@ class SupplierPayment extends BaseModel
 
     public function auditLabel(): string
     {
-        return 'Supplier payment: '.($this->supplier?->name ?? '#'.$this->supplier_id).' '.$this->currency.' '.$this->amount;
+        return 'Supplier payment: '.($this->supplier->name ?? '#'.$this->supplier_id).' '.$this->currency.' '.$this->amount;
     }
 }

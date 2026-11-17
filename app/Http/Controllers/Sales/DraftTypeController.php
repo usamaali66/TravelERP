@@ -13,6 +13,8 @@ use Illuminate\Support\Str;
 /**
  * Draft types are data: the Creator defines the fields of each type here.
  * Fields are written one per line as  key | Label | type | required  (type: text, textarea, date, number, select, file).
+ *
+ * @extends ResourceController<DraftType>
  */
 class DraftTypeController extends ResourceController
 {
@@ -42,7 +44,7 @@ class DraftTypeController extends ResourceController
         return [
             ['key' => 'name', 'label' => 'Type', 'sort' => true],
             ['key' => 'slug', 'label' => 'Key'],
-            ['key' => 'fields', 'label' => 'Fields', 'value' => fn (Model $row): string => (string) count($row->fields())],
+            ['key' => 'fields', 'label' => 'Fields', 'value' => fn (DraftType $row): string => (string) count($row->fields())],
             ['key' => 'drafts_count', 'label' => 'Drafts', 'sort' => true],
             ['key' => 'is_active', 'label' => 'Status', 'type' => 'active'],
         ];
@@ -63,7 +65,7 @@ class DraftTypeController extends ResourceController
     {
         return [
             'name' => $data['name'],
-            'slug' => $record?->slug ?? $this->uniqueSlug($data['name']),
+            'slug' => $record->slug ?? $this->uniqueSlug($data['name']),
             'is_active' => (bool) ($data['is_active'] ?? false),
             'fields_schema' => SaveDraftTypeRequest::parse((string) $data['fields_text']),
         ];

@@ -196,7 +196,10 @@ test('only the creator can override the exchange rate, with a reason', function 
     $booking = Booking::query()->latest('id')->firstOrFail();
     expect($booking->exchange_rate_overridden)->toBeTrue()
         ->and($booking->supplier_cost_gbp)->toBe('375.00');
-})->group('CUR-07');
+
+    $entry = AuditLog::query()->where('event', 'rate_overridden')->where('auditable_id', $booking->id)->firstOrFail();
+    expect($entry->new_values['reason'])->toBe('Supplier invoice rate');
+})->group('CUR-07', 'AUD-03');
 
 test('flight details are sanitized before they are stored', function () {
     actingAsRole('agent');
@@ -276,6 +279,59 @@ test('stages move booking → issued → clear and back, and nothing else', func
 
     expect($booking->stageLogs()->count())->toBe(3)
         ->and(AuditLog::query()->where('event', 'stage_changed')->where('booking_id', $booking->id)->count())->toBe(3);
+})->group('BKG-01');
+
+test('anyone who can view a booking adds notes, shown with author and date on the booking and the list', function () {
+    $agent = actingAsRole('agent');
+    $booking = Booking::factory()->ownedBy($agent)->create();
+
+    $this->post(route('sales.bookings.notes', $booking->id), ['body' => 'Customer asked for an aisle seat'])
+        ->assertRedirect(route('sales.bookings.show', $booking->id).'#tab-notes');
+    $this->post(route('sales.bookings.notes', $booking->id), ['body' => ''])->assertSessionHasErrors('body');
+
+    $this->get(route('sales.bookings.show', $booking->id))->assertOk()->assertSee('Customer asked for an aisle seat')->assertSee($agent->name);
+    $this->get(route('sales.bookings.index'))->assertOk()->assertSee($agent->name.', '.fmt_date(now()), false)->assertSee('Customer asked for an aisle');
+
+    actingAsRole('team-manager');
+    $this->post(route('sales.bookings.notes', $booking->id), ['body' => 'Checked by accounts'])->assertRedirect();
+    expect($booking->notes()->count())->toBe(2);
+
+    $this->actingAs(userWithRole('agent'));
+    $this->assertDenied($this->post(route('sales.bookings.notes', $booking->id), ['body' => 'Not my file']));
+    expect($booking->notes()->count())->toBe(2);
+})->group('NOT-01', 'SEC-08');
+
+test('airline segments are shown on the detail page, copied by duplicate file and audited', function () {
+    $agent = actingAsRole('agent');
+    $booking = Booking::factory()->ownedBy($agent)->create(['airline_segments' => "EK 004 LHR-DXB 21:30\nEK 600 DXB-KHI 03:10"]);
+
+    $this->get(route('sales.bookings.show', $booking->id))->assertOk()->assertSee('EK 004 LHR-DXB 21:30')->assertSee('EK 600 DXB-KHI 03:10');
+
+    $this->post(route('sales.bookings.duplicate', $booking->id));
+    $copy = Booking::query()->latest('id')->firstOrFail();
+    expect($copy->id)->not->toBe($booking->id)->and($copy->airline_segments)->toBe($booking->airline_segments);
+
+    $booking->update(['airline_segments' => 'EK 001 LHR-DXB']);
+    expect(AuditLog::query()->where('auditable_type', Booking::class)->where('auditable_id', $booking->id)->where('event', 'updated')->get()
+        ->contains(fn (AuditLog $entry): bool => array_key_exists('airline_segments', $entry->new_values ?? [])))->toBeTrue();
+})->group('SEG-02', 'SEG-04');
+
+test('the booking list moves a stage in place and learns the next step', function () {
+    $agent = actingAsRole('agent');
+    $booking = Booking::factory()->ownedBy($agent)->create();
+
+    $this->get(route('sales.bookings.index'))->assertOk()->assertSee('data-stage-inline', false);
+
+    $this->postJson(route('sales.bookings.stage', $booking->id), ['stage' => 'issued'])
+        ->assertOk()
+        ->assertJson(['stage' => 'issued', 'label' => 'Issued', 'next' => 'clear', 'next_label' => 'Clear']);
+
+    $this->postJson(route('sales.bookings.stage', $booking->id), ['stage' => 'clear'])
+        ->assertOk()
+        ->assertJson(['stage' => 'clear', 'next' => null]);
+
+    $fresh = Booking::factory()->ownedBy($agent)->create();
+    $this->postJson(route('sales.bookings.stage', $fresh->id), ['stage' => 'clear'])->assertUnprocessable()->assertJsonValidationErrors('stage');
 })->group('BKG-01');
 
 test('issued and clear bookings are locked for everyone except the creator', function () {

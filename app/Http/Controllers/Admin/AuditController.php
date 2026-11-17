@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
@@ -63,7 +64,7 @@ class AuditController extends Controller
      */
     private function query(Request $request, bool $archive): Builder
     {
-        $clear = fn (Builder $bookings) => $bookings->withTrashed()->where('stage', BookingStage::Clear->value);
+        $clear = fn (Builder $bookings): Builder => $bookings->withoutGlobalScope(SoftDeletingScope::class)->where('stage', BookingStage::Clear->value);
 
         return AuditLog::query()
             ->when($archive, fn (Builder $q) => $q->whereHas('booking', $clear))

@@ -13,6 +13,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
+/**
+ * @extends ResourceController<Customer>
+ */
 class CustomerController extends ResourceController
 {
     protected string $model = Customer::class;
@@ -77,7 +80,7 @@ class CustomerController extends ResourceController
     protected function columns(): array
     {
         return [
-            ['key' => 'name', 'label' => 'Customer', 'sort' => true, 'value' => fn (Model $row): string => $row->displayName()],
+            ['key' => 'name', 'label' => 'Customer', 'sort' => true, 'value' => fn (Customer $row): string => $row->displayName()],
             ['key' => 'phone', 'label' => 'Phone'],
             ['key' => 'email', 'label' => 'E-mail'],
             ['key' => 'post_code', 'label' => 'Post code'],

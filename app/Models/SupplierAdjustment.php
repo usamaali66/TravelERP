@@ -50,6 +50,6 @@ class SupplierAdjustment extends BaseModel
 
     public function auditLabel(): string
     {
-        return 'Supplier adjustment: '.($this->supplier?->name ?? '#'.$this->supplier_id).' '.$this->currency.' '.$this->amount;
+        return 'Supplier adjustment: '.($this->supplier->name ?? '#'.$this->supplier_id).' '.$this->currency.' '.$this->amount;
     }
 }

@@ -4,10 +4,11 @@ namespace App\Models;
 
 use App\Support\Settings;
 use App\Traits\Auditable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class Setting extends BaseModel
 {
-    use Auditable;
+    use Auditable, HasFactory;
 
     protected static function booted(): void
     {

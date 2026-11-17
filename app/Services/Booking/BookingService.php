@@ -92,6 +92,10 @@ class BookingService
             $this->savePassengers($booking, $data['passengers']);
             $booking->stageLogs()->create(['from_stage' => null, 'to_stage' => BookingStage::Booking, 'user_id' => $user->id]);
 
+            if ($overridden) {
+                $this->audit->record('rate_overridden', $booking, null, ['rate' => $rate, 'reason' => $booking->exchange_rate_override_reason]);
+            }
+
             if (Money::isPositive($received)) {
                 $this->payments->record($booking, [
                     'amount' => $received,
@@ -330,7 +334,7 @@ class BookingService
      */
     private function savePassengers(Booking $booking, array $passengers): void
     {
-        foreach (array_values($passengers) as $index => $passenger) {
+        foreach ($passengers as $index => $passenger) {
             $row = Arr::only($passenger, self::PASSENGER_FIELDS);
             foreach (['fare', 'admin_fees', 'additional_taxes', 'card_charges_deduction', 'payment_received_from_card'] as $money) {
                 $row[$money] = Money::round($row[$money] ?? '0');

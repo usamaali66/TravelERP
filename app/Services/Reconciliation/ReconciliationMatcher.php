@@ -34,11 +34,7 @@ class ReconciliationMatcher
         }
 
         $window = max(0, Settings::int('reconcile_date_window_days', 3));
-        $tolerance = Money::div(Settings::get('reconcile_fee_tolerance_percent', '3'), '100');
-        $feeMethods = config('yourflights.fee_methods', []);
         $date = Carbon::parse($line->line_date);
-        $text = mb_strtolower(trim($line->description.' '.$line->reference));
-        $currency = $line->account?->currency ?? 'GBP';
 
         return BookingPayment::query()
             ->whereNull('bank_line_id')
@@ -46,51 +42,64 @@ class ReconciliationMatcher
             ->whereDate('paid_at', '<=', $date->copy()->addDays($window)->toDateString())
             ->with('booking')
             ->get()
-            ->map(function (BookingPayment $payment) use ($line, $tolerance, $feeMethods, $date, $text, $currency): ?array {
-                $expected = $currency === 'GBP' ? (string) $payment->amount_gbp : ($payment->currency === $currency ? (string) $payment->amount : null);
-                if ($expected === null) {
-                    return null;
-                }
-
-                $reasons = [];
-                $score = 0;
-                $difference = Money::sub($expected, $line->amount);
-
-                if (Money::isZero(Money::round($difference))) {
-                    $score += 50;
-                    $reasons[] = 'Same amount';
-                } elseif (in_array($payment->method, $feeMethods, true) && ! Money::isNegative($difference)
-                    && Money::compare($difference, Money::mul($expected, $tolerance)) <= 0) {
-                    // Card and payment-link processors keep a fee, so the bank receives a little less.
-                    $score += 30;
-                    $reasons[] = 'Amount within the card fee ('.Money::format($difference, $currency).')';
-                } else {
-                    return null;
-                }
-
-                $invoice = mb_strtolower((string) $payment->booking?->invoice_no);
-                if ($invoice !== '' && str_contains($text, $invoice)) {
-                    $score += 40;
-                    $reasons[] = 'Invoice number in the description';
-                }
-
-                $name = mb_strtolower((string) $payment->booking?->customer_name);
-                $surname = (string) last(preg_split('/\s+/', $name) ?: ['']);
-                if ($name !== '' && (str_contains($text, $name) || (mb_strlen($surname) > 2 && str_contains($text, $surname)))) {
-                    $score += 20;
-                    $reasons[] = 'Customer name in the description';
-                }
-
-                $days = abs($date->diffInDays(Carbon::parse($payment->paid_at)));
-                $score += max(0, 10 - (int) $days * 3);
-                $reasons[] = $days < 1 ? 'Same day' : (int) $days.' day(s) apart';
-
-                return ['payment' => $payment, 'score' => $score, 'reasons' => $reasons];
-            })
+            ->map(fn (BookingPayment $payment): ?array => $this->score($line, $payment))
             ->filter()
             ->sortByDesc('score')
             ->take($limit)
             ->values();
+    }
+
+    /**
+     * Score one payment against a credit line, or null when the amount rules it out.
+     *
+     * @return array{payment: BookingPayment, score: int, reasons: list<string>}|null
+     */
+    private function score(BankStatementLine $line, BookingPayment $payment): ?array
+    {
+        $tolerance = Money::div(Settings::get('reconcile_fee_tolerance_percent', '3'), '100');
+        $feeMethods = config('yourflights.fee_methods', []);
+        $date = Carbon::parse($line->line_date);
+        $text = mb_strtolower(trim($line->description.' '.$line->reference));
+        $currency = $line->account->currency ?? 'GBP';
+        $expected = $currency === 'GBP' ? (string) $payment->amount_gbp : ($payment->currency === $currency ? (string) $payment->amount : null);
+        if ($expected === null) {
+            return null;
+        }
+
+        $reasons = [];
+        $score = 0;
+        $difference = Money::sub($expected, $line->amount);
+
+        if (Money::isZero(Money::round($difference))) {
+            $score += 50;
+            $reasons[] = 'Same amount';
+        } elseif (in_array($payment->method, $feeMethods, true) && ! Money::isNegative($difference)
+            && Money::compare($difference, Money::mul($expected, $tolerance)) <= 0) {
+            // Card and payment-link processors keep a fee, so the bank receives a little less.
+            $score += 30;
+            $reasons[] = 'Amount within the card fee ('.Money::format($difference, $currency).')';
+        } else {
+            return null;
+        }
+
+        $invoice = mb_strtolower((string) $payment->booking?->invoice_no);
+        if ($invoice !== '' && str_contains($text, $invoice)) {
+            $score += 40;
+            $reasons[] = 'Invoice number in the description';
+        }
+
+        $name = mb_strtolower((string) $payment->booking?->customer_name);
+        $surname = (string) last(preg_split('/\s+/', $name) ?: ['']);
+        if ($name !== '' && (str_contains($text, $name) || (mb_strlen($surname) > 2 && str_contains($text, $surname)))) {
+            $score += 20;
+            $reasons[] = 'Customer name in the description';
+        }
+
+        $days = abs($date->diffInDays(Carbon::parse($payment->paid_at)));
+        $score += max(0, 10 - (int) $days * 3);
+        $reasons[] = $days < 1 ? 'Same day' : (int) $days.' day(s) apart';
+
+        return ['payment' => $payment, 'score' => $score, 'reasons' => $reasons];
     }
 
     /**

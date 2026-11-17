@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\AuditLog;
+use App\Models\Booking;
 use App\Models\Department;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -96,3 +97,15 @@ test('no route exists that could change or remove an audit entry', function () {
 
     expect($writes)->toBe([]);
 })->group('AUD-05');
+
+test('signing out and restoring a deleted booking are recorded as their own events', function () {
+    $user = actingAsRole('creator');
+    $booking = Booking::factory()->create();
+    $booking->delete();
+    Booking::withTrashed()->findOrFail($booking->id)->restore();
+
+    $this->post(route('logout'))->assertRedirect();
+
+    expect(AuditLog::query()->where('event', 'restored')->where('auditable_id', $booking->id)->where('auditable_type', Booking::class)->exists())->toBeTrue()
+        ->and(AuditLog::query()->where('event', 'logout')->where('user_id', $user->id)->exists())->toBeTrue();
+})->group('AUD-03');

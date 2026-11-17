@@ -117,7 +117,12 @@
                 @php($overdue = $booking->isOverdue())
                 <tr @class(['row-overdue' => $overdue, 'row-new' => session('booking_saved') === $booking->invoice_no]) data-booking="{{ $booking->id }}">
                     <td><a class="table-link" href="{{ route('sales.bookings.show', $booking->id) }}">{{ $booking->invoice_no }}</a></td>
-                    <td>{{ $booking->customer_name }}<small class="c-cell-note">{{ $booking->phone }}</small></td>
+                    <td>
+                        {{ $booking->customer_name }}<small class="c-cell-note">{{ $booking->phone }}</small>
+                        @if ($note = $booking->latestNote)
+                            <small class="c-cell-note" title="{{ $note->body }}"><x-icon name="note" /> {{ $note->author?->name }}, {{ fmt_date($note->created_at) }}: {{ str($note->body)->limit(40) }}</small>
+                        @endif
+                    </td>
                     <td class="nowrap">{{ $booking->route() }}</td>
                     <td class="nowrap">{{ fmt_date($booking->departure_date) }}</td>
                     <td class="nowrap">{{ fmt_date($booking->return_date) }}</td>
@@ -149,10 +154,10 @@
                             @endperm
                             @perm('booking', 'edit')
                                 @if ($next = $booking->stage->next())
-                                    <form method="POST" action="{{ route('sales.bookings.stage', $booking->id) }}">
+                                    <form method="POST" action="{{ route('sales.bookings.stage', $booking->id) }}" data-stage-inline>
                                         @csrf
                                         <input type="hidden" name="stage" value="{{ $next->value }}">
-                                        <button type="submit" class="secondary-button">To {{ $next->label() }}</button>
+                                        <button type="submit" class="secondary-button" data-stage-label>To {{ $next->label() }}</button>
                                     </form>
                                 @endif
                             @endperm

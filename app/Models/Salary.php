@@ -78,6 +78,6 @@ class Salary extends BaseModel
 
     public function auditLabel(): string
     {
-        return 'Salary slip: '.($this->user?->name ?? '#'.$this->user_id).' '.$this->periodLabel();
+        return 'Salary slip: '.($this->user->name ?? '#'.$this->user_id).' '.$this->periodLabel();
     }
 }

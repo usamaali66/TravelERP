@@ -3,10 +3,13 @@
 namespace App\Models;
 
 use App\Enums\BookingStage;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class BookingStageLog extends BaseModel
 {
+    use HasFactory;
+
     public const UPDATED_AT = null;
 
     /**

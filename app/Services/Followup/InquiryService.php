@@ -63,7 +63,7 @@ class InquiryService
 
         return DB::transaction(function () use ($inquiry, $data, $actor, $newAssignee, $changingAssignee): Inquiry {
             $old = $inquiry->assigned_to;
-            $oldStatus = $inquiry->status?->value;
+            $oldStatus = $inquiry->status->value;
             $status = InquiryStatus::from($data['status']);
 
             if ($changingAssignee) {

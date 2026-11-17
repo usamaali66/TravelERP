@@ -40,7 +40,8 @@
         <div class="doc-grid" data-anim-stagger="pop">
             @foreach ($grouped[$key] as $document)
                 <article @class(['doc-card', 'thumb-pop' => session('documents_added')])>
-                    <a class="doc-thumb" href="{{ route('sales.documents.preview', $document->id) }}" target="_blank" rel="noopener" data-no-bar>
+                    <a class="doc-thumb" href="{{ route('sales.documents.preview', $document->id) }}" target="_blank" rel="noopener" data-no-bar
+                       data-doc-preview="{{ $document->isImage() ? 'image' : ($document->isPdf() ? 'pdf' : '') }}" data-doc-name="{{ $document->original_name }}">
                         @if ($document->isImage())
                             <img src="{{ route('sales.documents.preview', $document->id) }}" alt="" loading="lazy">
                         @else
@@ -68,8 +69,32 @@
 @endif
 
 @once
+    {{-- Preview opens with a soft zoom (dialog[open] in animations.css); other file types download instead. --}}
+    <x-modal id="doc-preview" title="Preview" :wide="true">
+        <div data-doc-preview-body></div>
+    </x-modal>
     @push('scripts')
         <script>
+            /* Preview images and PDFs in place. */
+            document.addEventListener('click', function (e) {
+                var link = e.target.closest('[data-doc-preview]');
+                var kind = link && link.getAttribute('data-doc-preview');
+                var dialog = document.getElementById('doc-preview');
+                if (!kind || !dialog || !dialog.showModal || e.ctrlKey || e.metaKey || e.shiftKey) { return; }
+                e.preventDefault();
+                var body = dialog.querySelector('[data-doc-preview-body]');
+                var media = document.createElement(kind === 'image' ? 'img' : 'iframe');
+                media.className = 'doc-preview-media' + (kind === 'pdf' ? ' doc-preview-frame' : '');
+                media.src = link.href;
+                if (kind === 'image') { media.alt = link.getAttribute('data-doc-name') || ''; } else { media.title = link.getAttribute('data-doc-name') || 'Document'; }
+                body.replaceChildren(media);
+                dialog.querySelector('h2').textContent = link.getAttribute('data-doc-name') || 'Preview';
+                dialog.showModal();
+            });
+            document.getElementById('doc-preview')?.addEventListener('close', function () {
+                this.querySelector('[data-doc-preview-body]').replaceChildren();
+            });
+        </script>
             /* Upload zone: pulses on drag-over; a plane trails along the progress bar while the files upload. */
             document.querySelectorAll('[data-dropzone]').forEach(function (form) {
                 var zone = form.querySelector('.dropzone');

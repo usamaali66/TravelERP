@@ -10,6 +10,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 
+/**
+ * @extends ResourceController<BankAccount>
+ */
 class BankAccountController extends ResourceController
 {
     protected string $model = BankAccount::class;
@@ -41,7 +44,7 @@ class BankAccountController extends ResourceController
             ['key' => 'name', 'label' => 'Account', 'sort' => true],
             ['key' => 'bank', 'label' => 'Bank'],
             ['key' => 'currency', 'label' => 'Currency'],
-            ['key' => 'last4', 'label' => 'Last 4', 'value' => fn (Model $a): string => $a->last4 ? '••'.$a->last4 : '—'],
+            ['key' => 'last4', 'label' => 'Last 4', 'value' => fn (BankAccount $a): string => $a->last4 ? '••'.$a->last4 : '—'],
             ['key' => 'lines_count', 'label' => 'Statement lines', 'sort' => true],
             ['key' => 'is_active', 'label' => 'Status', 'type' => 'active'],
         ];

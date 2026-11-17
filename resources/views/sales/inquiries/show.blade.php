@@ -35,7 +35,7 @@
                 <div><dt>E-mail</dt><dd>{{ $inquiry->email ?: '—' }}</dd></div>
                 <div><dt>Phone</dt><dd>{{ $inquiry->phone ?: '—' }}</dd></div>
                 <div><dt>Received</dt><dd>{{ fmt_datetime($inquiry->created_at) }}</dd></div>
-                <div><dt>Assigned to</dt><dd>{{ $inquiry->assignee?->name ?? 'Unassigned' }}@if ($inquiry->assigned_at)<small class="c-cell-note">by {{ $inquiry->assigner?->name }} · {{ fmt_datetime($inquiry->assigned_at) }}</small>@endif</dd></div>
+                <div><dt>Assigned to</dt><dd>@if ($inquiry->assignee)<span @class(['c-avatar', 'avatar-sm', 'avatar-glide' => session('inquiry_assigned') === $inquiry->id]) aria-hidden="true">{{ $inquiry->assignee->initials() }}</span> @endif{{ $inquiry->assignee?->name ?? 'Unassigned' }}@if ($inquiry->assigned_at)<small class="c-cell-note">by {{ $inquiry->assigner?->name }} · {{ fmt_datetime($inquiry->assigned_at) }}</small>@endif</dd></div>
                 @if ($inquiry->convertedBooking)
                     <div><dt>Booking</dt><dd>{{ $inquiry->convertedBooking->invoice_no }}</dd></div>
                 @endif

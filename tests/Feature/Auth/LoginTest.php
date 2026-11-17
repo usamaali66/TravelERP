@@ -163,7 +163,7 @@ test('presence is stamped so the user shows as online', function () {
 
     $this->travel(3)->minutes();
     expect($user->fresh()->isOnline())->toBeFalse();
-})->group('NAV-04');
+})->group('NAV-03');
 
 test('a user can update their own profile and password without any feature switch', function () {
     $user = actingAsRole('read-only');

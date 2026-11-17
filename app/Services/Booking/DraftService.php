@@ -70,7 +70,7 @@ class DraftService
         }
 
         if ($type->isDateChange()) {
-            $values['old_departure_date'] = $booking->departure_date?->toDateString();
+            $values['old_departure_date'] = $booking->departure_date->toDateString();
             $values['old_return_date'] = $booking->return_date?->toDateString();
         }
 
@@ -156,7 +156,7 @@ class DraftService
 
         return DB::transaction(function () use ($draft, $departure, $return): Booking {
             $booking = $draft->booking;
-            $old = ['departure_date' => $booking->departure_date?->toDateString(), 'return_date' => $booking->return_date?->toDateString()];
+            $old = ['departure_date' => $booking->departure_date->toDateString(), 'return_date' => $booking->return_date?->toDateString()];
 
             $booking->forceFill([
                 'departure_date' => $departure,
@@ -217,9 +217,7 @@ class DraftService
     private function attach(BookingDraft $draft, array $files, User $user): void
     {
         foreach ($files as $file) {
-            if ($file instanceof UploadedFile) {
-                $this->documents->upload($draft, $file, 'draft_attachment', $user);
-            }
+            $this->documents->upload($draft, $file, 'draft_attachment', $user);
         }
     }
 }

@@ -21,10 +21,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  *
  * To add a simple module: extend this class, add a Form Request, add the route group and
  * map the route prefix in config/permissions.php (see docs/ADJUSTING.md).
+ *
+ * @template TModel of Model
  */
 abstract class ResourceController extends Controller
 {
-    /** @var class-string<Model> */
+    /** @var class-string<TModel> */
     protected string $model;
 
     /** Route name prefix, e.g. "people.departments". */
@@ -68,6 +70,7 @@ abstract class ResourceController extends Controller
     /**
      * Form fields: [['name' => 'name', 'label' => 'Name', 'type' => 'text|email|number|money|select|textarea|checkbox|date', 'required' => true, 'options' => [], 'hint' => '', 'full' => false]].
      *
+     * @param  TModel|null  $record
      * @return list<array<string, mixed>>
      */
     abstract protected function fields(?Model $record): array;
@@ -84,6 +87,8 @@ abstract class ResourceController extends Controller
 
     /**
      * Why the record cannot be deleted (shown on the confirmation page), or null when it can.
+     *
+     * @param  TModel  $record
      */
     protected function deleteBlocker(Model $record): ?string
     {
@@ -91,7 +96,7 @@ abstract class ResourceController extends Controller
     }
 
     /**
-     * @return Builder<Model>
+     * @return Builder<TModel>
      */
     protected function query(Request $request): Builder
     {
@@ -100,6 +105,7 @@ abstract class ResourceController extends Controller
 
     /**
      * @param  array<string, mixed>  $data
+     * @param  TModel|null  $record
      * @return array<string, mixed>
      */
     protected function prepare(array $data, ?Model $record): array
@@ -107,6 +113,9 @@ abstract class ResourceController extends Controller
         return $data;
     }
 
+    /**
+     * @param  TModel  $record
+     */
     protected function saved(Model $record, bool $created): void
     {
         //
@@ -205,6 +214,9 @@ abstract class ResourceController extends Controller
         return $this->done($this->routeBase.'.index', $this->singular.' deleted');
     }
 
+    /**
+     * @return TModel
+     */
     protected function find(int $id): Model
     {
         return $this->query(request())->findOrFail($id);
@@ -221,7 +233,7 @@ abstract class ResourceController extends Controller
     }
 
     /**
-     * @return Builder<Model>
+     * @return Builder<TModel>
      */
     protected function listing(Request $request): Builder
     {
@@ -252,6 +264,7 @@ abstract class ResourceController extends Controller
     /**
      * Label → value pairs shown on the delete confirmation page.
      *
+     * @param  TModel  $record
      * @return array<string, string>
      */
     protected function summary(Model $record): array
@@ -265,6 +278,7 @@ abstract class ResourceController extends Controller
     }
 
     /**
+     * @param  TModel  $record
      * @param  array<string, mixed>  $column
      */
     protected function plainCell(Model $record, array $column): string

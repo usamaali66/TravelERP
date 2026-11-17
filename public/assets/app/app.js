@@ -202,10 +202,32 @@
     return count > before;
   }
 
+  var skeletonRow = '<div class="header-notification" aria-hidden="true"><span class="icon-tile skeleton"></span>' +
+    '<span><strong class="skeleton">Loading notification</strong><small class="skeleton">Loading the latest notifications</small></span></div>';
+
+  /** Load the bell feed; with showSkeleton, shimmer rows stand in while it loads. */
+  function loadFeed(showSkeleton) {
+    var feedUrl = meta('yf-feed-url');
+    if (!feedUrl) { return; }
+    var list = document.querySelector('[data-notification-list]');
+    if (list && showSkeleton) {
+      list.setAttribute('aria-busy', 'true');
+      list.innerHTML = skeletonRow + skeletonRow + skeletonRow;
+    }
+    YF.request(feedUrl).then(function (res) {
+      if (list) { list.removeAttribute('aria-busy'); }
+      if (!res.ok) { return; }
+      var bell = document.querySelector('.bell');
+      document.querySelectorAll('[data-unread-count]').forEach(function (el) {
+        if (setCount(el, res.data.unread || 0) && bell) { anim.restart(bell, 'is-ringing'); }
+      });
+      if (list && typeof res.data.html === 'string') { list.innerHTML = res.data.html; if (YF.anim.refresh) { YF.anim.refresh(list); } }
+    });
+  }
+
   function initPolling() {
     var badgeUrl = meta('yf-badge-url');
-    var feedUrl = meta('yf-feed-url');
-    if (!badgeUrl && !feedUrl) { return; }
+    if (!badgeUrl && !meta('yf-feed-url')) { return; }
 
     function poll() {
       if (document.hidden) { return; }
@@ -216,20 +238,52 @@
           document.querySelectorAll('[data-chip="reminders"]').forEach(function (el) { anim.flip(el, String(res.data.count || 0)); });
         });
       }
-      if (feedUrl) {
-        YF.request(feedUrl).then(function (res) {
-          if (!res.ok) { return; }
-          var bell = document.querySelector('.bell');
-          document.querySelectorAll('[data-unread-count]').forEach(function (el) {
-            if (setCount(el, res.data.unread || 0) && bell) { anim.restart(bell, 'is-ringing'); }
-          });
-          var list = document.querySelector('[data-notification-list]');
-          if (list && typeof res.data.html === 'string') { list.innerHTML = res.data.html; if (YF.anim.refresh) { YF.anim.refresh(list); } }
-        });
-      }
+      loadFeed(false);
     }
     setInterval(poll, 60000);
+
+    // Opening the bell always shows the latest notifications.
+    document.addEventListener('click', function (e) {
+      var bell = e.target.closest('.bell[data-header-menu]');
+      if (bell && bell.getAttribute('aria-expanded') === 'true') { loadFeed(true); }
+    });
   }
+
+  /* ---------- Booking list: move a stage in place (badge cross-fade, row sweep) ---------- */
+  var badgeClass = { success: 'green', green: 'green', info: 'blue', blue: 'blue', primary: 'blue', warning: 'amber', amber: 'amber', yellow: 'amber', danger: 'red', red: 'red' };
+  document.addEventListener('submit', function (e) {
+    var form = e.target.closest('form[data-stage-inline]');
+    if (!form || e.defaultPrevented) { return; }
+    e.preventDefault();
+    if (form.dataset.busy === '1') { return; }
+    form.dataset.busy = '1';
+    var button = form.querySelector('[data-stage-label]');
+    if (button) { button.disabled = true; }
+
+    YF.request(form.action, { method: 'POST', body: new FormData(form) }).then(function (res) {
+      form.dataset.busy = '';
+      if (button) { button.disabled = false; }
+      if (!res.ok) {
+        if (res.status !== 403) { toast((res.data && res.data.message) || 'The stage could not be changed.', 'error'); }
+        return;
+      }
+      var row = form.closest('tr');
+      var badge = row && row.querySelector('[data-stage-badge]');
+      if (badge) {
+        badge.textContent = res.data.label;
+        badge.className = badge.className.replace(/\b(green|blue|amber|red|grey)\b/g, '').trim() + ' ' + (badgeClass[res.data.badge] || 'grey');
+        anim.restart(badge, 'is-swap');
+      }
+      if (row) { anim.restart(row, 'row-sweep'); }
+      if (res.data.next) {
+        form.querySelector('[name="stage"]').value = res.data.next;
+        if (button) { button.textContent = 'To ' + res.data.next_label; }
+      } else {
+        form.remove();
+      }
+      toast(res.data.message, 'success');
+    });
+  }, true);
 
   /* ---------- Forms: double-submit guard, loader, confirm hold ---------- */
   document.addEventListener('submit', function (e) {

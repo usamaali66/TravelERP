@@ -125,7 +125,7 @@ class DocumentService
     {
         $base = match (true) {
             $owner instanceof Booking => 'bookings/'.$owner->invoice_no,
-            $owner instanceof BookingDraft => 'bookings/'.($owner->booking?->invoice_no ?? 'unknown').'/drafts',
+            $owner instanceof BookingDraft => 'bookings/'.($owner->booking->invoice_no ?? 'unknown').'/drafts',
             $owner instanceof Penalty => 'penalties/'.$owner->getKey(),
             default => 'other',
         };

@@ -199,7 +199,7 @@ class ReminderService
 
     private function flightLine(Booking $booking, int $daysBefore, ?User $agent): string
     {
-        $mention = $agent?->discord_user ? (ctype_digit((string) $agent->discord_user) ? '<@'.$agent->discord_user.'>' : '@'.$agent->discord_user) : ($agent?->name ?? 'Agent');
+        $mention = $agent?->discord_user ? (ctype_digit((string) $agent->discord_user) ? '<@'.$agent->discord_user.'>' : '@'.$agent->discord_user) : ($agent->name ?? 'Agent');
 
         return $mention.' ✈️ '.$booking->invoice_no.' · '.$booking->customer_name.' · '.$booking->route()
             .' departs in '.$daysBefore.' '.str('day')->plural($daysBefore).' ('.$booking->departure_date->format('d M Y').'). PNR '.$booking->pnr.'.';

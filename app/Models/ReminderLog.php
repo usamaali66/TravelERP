@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ReminderLog extends BaseModel
 {
+    use HasFactory;
+
     public const CHANNEL_DISCORD = 'discord';
 
     public const CHANNEL_EMAIL = 'email';

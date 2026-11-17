@@ -38,7 +38,7 @@ class BookingListQuery
     public function build(Request $request, User $user): Builder
     {
         $list = self::list($request);
-        $query = Booking::query()->visibleTo($user)->with(['creator', 'supplier', 'airline']);
+        $query = Booking::query()->visibleTo($user)->with(['creator', 'supplier', 'airline', 'latestNote.author']);
 
         match ($list) {
             'new' => $query->where('stage', BookingStage::Booking->value),

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
 
@@ -11,6 +12,8 @@ use LogicException;
  */
 class AuditLog extends BaseModel
 {
+    use HasFactory;
+
     public const UPDATED_AT = null;
 
     /**

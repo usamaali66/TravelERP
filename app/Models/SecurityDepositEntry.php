@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SecurityDepositEntry extends BaseModel
 {
+    use HasFactory;
+
     public const KIND_DEDUCTION = 'deduction';
 
     public const KIND_PAYBACK = 'payback';

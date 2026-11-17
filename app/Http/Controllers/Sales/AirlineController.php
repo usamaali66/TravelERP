@@ -9,6 +9,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 
+/**
+ * @extends ResourceController<Airline>
+ */
 class AirlineController extends ResourceController
 {
     protected string $model = Airline::class;

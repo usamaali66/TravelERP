@@ -23,7 +23,7 @@ class SavePaymentRequest extends FormRequest
         return [
             'amount' => ['required', 'numeric', 'gt:0', 'max:999999999'],
             'currency' => ['required', Rule::in(Currency::codes())],
-            'paid_at' => ['required', 'date', 'before_or_equal:today'],
+            'paid_at' => ['required', 'date', 'before_or_equal:'.company_today()->toDateString()],
             'method' => ['required', Rule::in(Lookup::keys('payment_methods'))],
             'source' => ['required', Rule::in(Lookup::keys('payment_sources'))],
             'reference' => ['nullable', 'string', 'max:120'],

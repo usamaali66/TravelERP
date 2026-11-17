@@ -76,7 +76,7 @@ class BankLineController extends Controller
             'record' => $line,
             'indexUrl' => route('finance.reconciliation.index'), 'cancelUrl' => route('finance.reconciliation.index'),
             'blocked' => $line->status === BankLineStatus::Matched ? 'Unmatch this line first.' : null,
-            'summary' => ['Date' => fmt_date($line->line_date), 'Amount' => money($line->amount, $line->account?->currency ?? 'GBP'), 'Description' => (string) $line->description],
+            'summary' => ['Date' => fmt_date($line->line_date), 'Amount' => money($line->amount, $line->account->currency ?? 'GBP'), 'Description' => (string) $line->description],
         ]);
     }
 

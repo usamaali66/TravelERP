@@ -71,7 +71,7 @@ class SaveBookingRequest extends FormRequest
             'passengers.*.first_name' => ['required', 'string', 'max:80'],
             'passengers.*.middle_name' => ['nullable', 'string', 'max:80'],
             'passengers.*.surname' => ['required', 'string', 'max:80'],
-            'passengers.*.date_of_birth' => ['required', 'date', 'before:today'],
+            'passengers.*.date_of_birth' => ['required', 'date', 'before:'.company_today()->toDateString()],
             'passengers.*.fare' => ['required', 'numeric', 'min:0', 'max:9999999'],
             'passengers.*.admin_fees' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
             'passengers.*.additional_taxes' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
@@ -95,7 +95,7 @@ class SaveBookingRequest extends FormRequest
             'payment_type' => ['required', Rule::enum(PaymentType::class)],
             'received_now' => [$creating ? 'required' : 'nullable', 'numeric', 'min:0', 'max:999999999'],
             'payment_reference' => ['nullable', 'string', 'max:120'],
-            'due_date' => ['nullable', 'required_if:payment_type,partial', 'date', ...($creating ? ['after_or_equal:today'] : [])],
+            'due_date' => ['nullable', 'required_if:payment_type,partial', 'date', ...($creating ? ['after_or_equal:'.company_today()->toDateString()] : [])],
 
             // Part 7: documents
             'passports' => ['nullable', 'array', 'max:20'],

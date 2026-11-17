@@ -7,17 +7,17 @@ Template: `/front` (Veylix static export). App: repository root. Local URL: http
 
 | Phase | What | Status |
 |---|---|---|
-| 0 | Project, packages, theme, animation system, layouts, components, login, error pages | Done (TEMPLATE_MAP.md / ANIMATIONS.md written in phase 10) |
+| 0 | Project, packages, theme, animation system, layouts, components, login, error pages | Done |
 | 1 | Auth, settings, lookups, roles and permission grid, users, departments, designations, audit foundation | Done |
 | 2 | Suppliers, airlines, currencies, exchange rates, customers | Done |
 | 3 | Bookings: calculator, invoice numbers, form, payments, receipts, requests, stages, duplicate, lists, detail | Done |
 | 4 | Documents (local + Cloudinary drivers), Flight Details images, drafts and draft types | Done |
 | 5 | Inquiries + public API, follow-ups and tags, notifications, reminders, due alerts, Discord, scheduler | Done |
-| 6 | Performance board, graphs, targets, dashboard widgets | In progress |
-| 7 | Attendance screen, leave, restrictions and penalties, deposits, advances, salary, my/team salary | Not started (attendance recording + leave:rollover already done) |
-| 8 | Supplier ledger, bank reconciliation | Not started |
-| 9 | Audit UI + archive tab, settings polish, responsive pass | Not started |
-| 10 | Demo seeder, docs (REQUIREMENTS, ADJUSTING, RUNBOOK, CHANGELOG, TEMPLATE_MAP, ANIMATIONS), Larastan, full run | Not started |
+| 6 | Performance board, graphs, targets, dashboard widgets | Done |
+| 7 | Attendance screen, leave, restrictions and penalties, deposits, advances, salary, my/team salary | Done |
+| 8 | Supplier ledger, bank reconciliation | Done |
+| 9 | Audit UI + archive tab, demo seeder, smoke and responsive pass | Done |
+| 10 | Docs, factories for every model, Larastan level 5, full run, definition-of-done checks | Done |
 
 Each finished phase is a git commit `phase N: ...`. Run `php artisan test` (Pest, SQLite in memory).
 
@@ -35,3 +35,5 @@ Each finished phase is a git commit `phase N: ...`. Run `php artisan test` (Pest
 
 - Local admin sign-in is in `.env` (`ADMIN_EMAIL`, `ADMIN_PASSWORD`).
 - Writing PHP through bash heredocs/sed is unreliable on this machine; use the editor tools or `php -r` replacements.
+- Larastan: `phpstan.neon` sets `parseModelCastsMethod: true` so enum and date casts in `casts()` are understood. `ResourceController` is generic (`@extends ResourceController<Model>` on each subclass).
+- Animation hooks are checked by `tests/Feature/Theme/AnimationCatalogueTest.php`; keep `docs/ANIMATIONS.md` in step.

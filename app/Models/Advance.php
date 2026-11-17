@@ -45,6 +45,6 @@ class Advance extends BaseModel
 
     public function auditLabel(): string
     {
-        return 'Advance: '.($this->user?->name ?? '#'.$this->user_id);
+        return 'Advance: '.($this->user->name ?? '#'.$this->user_id);
     }
 }

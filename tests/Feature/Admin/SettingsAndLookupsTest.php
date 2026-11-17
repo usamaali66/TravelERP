@@ -5,6 +5,8 @@ use App\Models\Department;
 use App\Models\LookupValue;
 use App\Support\Lookup;
 use App\Support\Settings;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\File;
 
 /*
 | Settings (business numbers live in the database) and lookups (dropdown lists as data).
@@ -69,6 +71,21 @@ test('the company name from settings is shown in the page shell', function () {
 
     $this->get(route('profile.show'))->assertOk()->assertSee('Sky Travel');
 })->group('NAV-01');
+
+test('the live clock runs in the company time zone from settings', function () {
+    actingAsRole('agent');
+    $this->travelTo(Carbon::parse('2026-11-17 21:30:00', 'UTC'));
+
+    $this->get(route('dashboard'))->assertOk()->assertSee('data-clock="Asia/Karachi"', false)->assertSee('18 Nov 2026');
+
+    Settings::set('timezone', 'Europe/London');
+    $this->get(route('dashboard'))->assertOk()
+        ->assertSee('data-clock="Europe/London"', false)
+        ->assertSee('17 Nov 2026')
+        ->assertSee('clock-digit', false);
+
+    expect(File::get(public_path('assets/app/app.js')))->toContain('timeZone: zone')->toContain('setInterval(update, 1000)');
+})->group('NAV-04');
 
 test('invalid settings are refused', function (array $overrides, string $field) {
     actingAsRole('creator');

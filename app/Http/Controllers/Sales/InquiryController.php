@@ -76,9 +76,16 @@ class InquiryController extends Controller
             unset($data['assigned_to']);
         }
 
+        $previousAssignee = $inquiry->assigned_to;
         $this->inquiries->update($inquiry, $data, $this->user());
+        $response = $this->done('sales.inquiries.show', 'Inquiry updated', ['id' => $inquiry->id]);
 
-        return $this->done('sales.inquiries.show', 'Inquiry updated', ['id' => $inquiry->id]);
+        // The new assignee's avatar glides in on the next page.
+        if ($inquiry->assigned_to !== null && $inquiry->assigned_to !== $previousAssignee) {
+            $response->with('inquiry_assigned', $inquiry->id);
+        }
+
+        return $response;
     }
 
     public function delete(int $id): View

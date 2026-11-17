@@ -38,7 +38,7 @@ class DraftType extends BaseModel
     }
 
     /**
-     * @return list<array{key: string, label: string, type: string, required?: bool, options?: list<string>}>
+     * @return list<array{key: string, label: string, type: string, required?: bool, options?: list<string>, prefill?: string}>
      */
     public function fields(): array
     {

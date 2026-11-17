@@ -7,7 +7,6 @@ use App\Models\LeaveBalance;
 use App\Models\Role;
 use App\Models\SecurityDeposit;
 use App\Models\User;
-use App\Services\Audit\AuditLogger;
 use App\Support\Settings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -18,8 +17,6 @@ use Illuminate\Validation\ValidationException;
 class UserService
 {
     public const STALE_MESSAGE = 'This profile was changed by someone else. Reload and try again.';
-
-    public function __construct(private readonly AuditLogger $audit) {}
 
     /**
      * Create the user and, in the same transaction, their security-deposit account,

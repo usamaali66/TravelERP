@@ -66,7 +66,7 @@ class BookingFactory extends Factory
     {
         return $this
             ->afterMaking(function (Booking $booking): void {
-                if ($booking->invoice_seq === null) {
+                if ($booking->getAttribute('invoice_seq') === null) {
                     $invoice = DB::transaction(fn () => app(InvoiceNumberGenerator::class)->nextInvoice());
                     $booking->invoice_seq = $invoice['seq'];
                     $booking->invoice_no = $booking->invoice_no ?: $invoice['number'];

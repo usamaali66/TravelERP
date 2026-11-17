@@ -227,8 +227,9 @@ class DashboardService
             ->groupBy('destination')
             ->orderByDesc('total')
             ->limit($limit)
+            ->toBase()
             ->get()
-            ->map(fn ($row): array => ['destination' => (string) $row->destination, 'count' => (int) $row->total])
+            ->map(fn (object $row): array => ['destination' => (string) $row->destination, 'count' => (int) $row->total])
             ->all();
     }
 

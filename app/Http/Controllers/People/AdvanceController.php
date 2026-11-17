@@ -13,6 +13,8 @@ use Illuminate\Http\Request;
 
 /**
  * Advances (money lent). Only one open advance per person; each slip deducts the monthly repayment once.
+ *
+ * @extends ResourceController<Advance>
  */
 class AdvanceController extends ResourceController
 {
@@ -56,10 +58,10 @@ class AdvanceController extends ResourceController
         return [
             ['key' => 'user.name', 'label' => 'Employee'],
             ['key' => 'given_on', 'label' => 'Given on', 'type' => 'date', 'sort' => true],
-            ['key' => 'amount', 'label' => 'Amount', 'sort' => true, 'value' => fn (Model $a): string => money($a->amount, 'PKR', 0)],
-            ['key' => 'monthly_repayment', 'label' => 'Monthly', 'value' => fn (Model $a): string => money($a->monthly_repayment, 'PKR', 0)],
-            ['key' => 'balance_remaining', 'label' => 'Remaining', 'sort' => true, 'value' => fn (Model $a): string => money($a->balance_remaining, 'PKR', 0)],
-            ['key' => 'status', 'label' => 'Status', 'type' => 'badge', 'value' => fn (Model $a): string => $a->status->label(), 'status' => fn (Model $a): string => $a->status->badge()],
+            ['key' => 'amount', 'label' => 'Amount', 'sort' => true, 'value' => fn (Advance $a): string => money($a->amount, 'PKR', 0)],
+            ['key' => 'monthly_repayment', 'label' => 'Monthly', 'value' => fn (Advance $a): string => money($a->monthly_repayment, 'PKR', 0)],
+            ['key' => 'balance_remaining', 'label' => 'Remaining', 'sort' => true, 'value' => fn (Advance $a): string => money($a->balance_remaining, 'PKR', 0)],
+            ['key' => 'status', 'label' => 'Status', 'type' => 'badge', 'value' => fn (Advance $a): string => $a->status->label(), 'status' => fn (Advance $a): string => $a->status->badge()],
         ];
     }
 

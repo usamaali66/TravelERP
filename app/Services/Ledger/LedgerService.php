@@ -27,7 +27,7 @@ class LedgerService
     /**
      * One row per supplier, largest balance first.
      *
-     * @return Collection<int, array<string, mixed>>
+     * @return Collection<int, array{supplier: Supplier, owed: string, paid: string, adjustments: string, balance: string, by_currency: array<string, string>}>
      */
     public function summary(): Collection
     {
@@ -61,10 +61,10 @@ class LedgerService
     {
         $result = [];
 
-        foreach (Booking::query()->where('supplier_id', $supplier->id)->selectRaw('supplier_cost_currency as c, sum(supplier_cost_amount) as t')->groupBy('supplier_cost_currency')->get() as $row) {
+        foreach (Booking::query()->where('supplier_id', $supplier->id)->selectRaw('supplier_cost_currency as c, sum(supplier_cost_amount) as t')->groupBy('supplier_cost_currency')->toBase()->get() as $row) {
             $result[$row->c] = Money::add($result[$row->c] ?? 0, $row->t);
         }
-        foreach (SupplierPayment::query()->where('supplier_id', $supplier->id)->selectRaw('currency as c, sum(amount) as t')->groupBy('currency')->get() as $row) {
+        foreach (SupplierPayment::query()->where('supplier_id', $supplier->id)->selectRaw('currency as c, sum(amount) as t')->groupBy('currency')->toBase()->get() as $row) {
             $result[$row->c] = Money::sub($result[$row->c] ?? 0, $row->t);
         }
         foreach (SupplierAdjustment::query()->where('supplier_id', $supplier->id)->get() as $adjustment) {
@@ -119,7 +119,7 @@ class LedgerService
             $entries->push([
                 'date' => $adjustment->adjusted_on->toDateString(),
                 'type' => $adjustment->kindLabel(),
-                'reference' => $adjustment->booking?->invoice_no ?? 'Adjustment #'.$adjustment->id,
+                'reference' => $adjustment->booking->invoice_no ?? 'Adjustment #'.$adjustment->id,
                 'description' => (string) $adjustment->note,
                 'original' => Money::format($adjustment->amount, $adjustment->currency),
                 'debit' => $increase ? (string) $adjustment->amount_gbp : '0',

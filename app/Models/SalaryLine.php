@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SalaryLine extends BaseModel
 {
+    use HasFactory;
+
     public const IN = 'in';
 
     public const OUT = 'out';

@@ -83,8 +83,8 @@ class BookingController extends Controller
             foreach ($rows as $b) {
                 fputcsv($out, [
                     $b->invoice_no, $b->customer_name, $b->phone, $b->email, $b->departure_airport, $b->destination,
-                    $b->departure_date?->toDateString(), $b->return_date?->toDateString(), $b->pnr, $b->sale_price,
-                    $b->supplier_cost_gbp, $b->profit, $b->received_total, $b->remaining, $b->payment_type?->value,
+                    $b->departure_date->toDateString(), $b->return_date?->toDateString(), $b->pnr, $b->sale_price,
+                    $b->supplier_cost_gbp, $b->profit, $b->received_total, $b->remaining, $b->payment_type->value,
                     $b->due_date?->toDateString(), $b->creator?->name, $b->stage->label(), $b->supplier?->name,
                     $b->airline?->code, fmt_datetime($b->created_at),
                 ]);
@@ -216,7 +216,16 @@ class BookingController extends Controller
         $message = $booking->invoice_no.' moved to '.$booking->stage->label();
 
         if ($request->expectsJson()) {
-            return response()->json(['message' => $message, 'stage' => $booking->stage->value, 'label' => $booking->stage->label(), 'badge' => $booking->stage->badge()]);
+            $next = $booking->stage->next();
+
+            return response()->json([
+                'message' => $message,
+                'stage' => $booking->stage->value,
+                'label' => $booking->stage->label(),
+                'badge' => $booking->stage->badge(),
+                'next' => $next?->value,
+                'next_label' => $next?->label(),
+            ]);
         }
 
         return back()->with('toast', ['type' => 'success', 'message' => $message]);
@@ -281,7 +290,7 @@ class BookingController extends Controller
             'inquiries' => $inquiries,
             'passengers' => old('passengers', $booking->exists ? $booking->passengers->map(fn ($p) => [
                 ...$p->only(['title', 'first_name', 'middle_name', 'surname', 'eticket_number']),
-                'date_of_birth' => $p->date_of_birth?->toDateString(),
+                'date_of_birth' => $p->date_of_birth->toDateString(),
                 'fare' => $p->fare, 'admin_fees' => $p->admin_fees, 'additional_taxes' => $p->additional_taxes,
                 'card_charges_deduction' => $p->card_charges_deduction, 'payment_received_from_card' => $p->payment_received_from_card,
             ])->all() : [[]]),

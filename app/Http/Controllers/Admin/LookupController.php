@@ -16,6 +16,8 @@ use Illuminate\View\View;
 /**
  * Dropdown lists the client may change without code: add, rename, reorder, deactivate.
  * A value that records already use cannot be deleted (deactivate it instead).
+ *
+ * @extends ResourceController<LookupValue>
  */
 class LookupController extends ResourceController
 {
@@ -84,7 +86,7 @@ class LookupController extends ResourceController
     {
         return [
             ['key' => 'label', 'label' => 'Label'],
-            ['key' => 'group', 'label' => 'List', 'value' => fn (Model $row): string => Lookup::groups()[$row->group] ?? $row->group],
+            ['key' => 'group', 'label' => 'List', 'value' => fn (LookupValue $row): string => Lookup::groups()[$row->group] ?? $row->group],
             ['key' => 'key', 'label' => 'Key'],
             ['key' => 'is_active', 'label' => 'Status', 'type' => 'active'],
         ];

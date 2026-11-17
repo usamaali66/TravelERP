@@ -13,7 +13,6 @@ use App\Models\Salary;
 use App\Models\SalaryLine;
 use App\Models\SecurityDepositEntry;
 use App\Models\User;
-use App\Services\Audit\AuditLogger;
 use App\Services\Currency\CurrencyService;
 use App\Services\Currency\RateService;
 use App\Services\Leave\AttendanceService;
@@ -42,7 +41,6 @@ class PayrollService
         private readonly CurrencyService $currency,
         private readonly RateService $rates,
         private readonly SecurityDepositService $deposits,
-        private readonly AuditLogger $audit,
     ) {}
 
     /**

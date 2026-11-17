@@ -7,6 +7,7 @@ use App\Models\Inquiry;
 use App\Models\User;
 use App\Services\Performance\PerformanceService;
 use App\Services\Performance\TargetService;
+use App\Support\Settings;
 
 /*
 | Performance board, conversions, graphs and targets (section 12). Visibility is the key rule.
@@ -56,6 +57,33 @@ test('board figures: bookings, conversion, sale, profit and margin', function ()
         ->and($row['profit'])->toBe('200.00')
         ->and($row['margin'])->toBe(20.0);
 })->group('PRF-01', 'PRF-02');
+
+test('the board sorts by any column and highlights the top and bottom performers from the settings', function () {
+    Settings::set('top_performers_count', 1);
+    foreach (['Ann' => '100.00', 'Ben' => '400.00', 'Cal' => '300.00', 'Dee' => '200.00'] as $name => $profit) {
+        Booking::factory()->ownedBy(userWithRole('agent', ['name' => $name]))->create(['sale_price' => '900.00', 'profit' => $profit]);
+    }
+    $agents = User::query()->whereIn('name', ['Ann', 'Ben', 'Cal', 'Dee'])->get();
+    $service = app(PerformanceService::class);
+    [$from, $to] = $service->range('month');
+
+    $byProfit = collect($service->board($agents, $from, $to));
+    expect($byProfit->pluck('name')->all())->toBe(['Ben', 'Cal', 'Dee', 'Ann'])
+        ->and($byProfit->firstWhere('name', 'Ben')['top'])->toBeTrue()
+        ->and($byProfit->firstWhere('name', 'Ann')['bottom'])->toBeTrue()
+        ->and($byProfit->where('top', true)->count())->toBe(1)
+        ->and($byProfit->where('bottom', true)->count())->toBe(1);
+
+    $byName = collect($service->board($agents, $from, $to, 'name', 'asc'));
+    expect($byName->pluck('name')->all())->toBe(['Ann', 'Ben', 'Cal', 'Dee'])
+        ->and($byName->firstWhere('name', 'Ben')['rank'])->toBe(1);
+
+    Settings::set('top_performers_count', 2);
+    expect(collect($service->board($agents, $from, $to))->where('top', true)->count())->toBe(2);
+
+    actingAsRole('creator');
+    $this->get(route('sales.performance.index', ['sort' => 'name', 'dir' => 'asc']))->assertOk()->assertSeeInOrder(['Ann', 'Ben', 'Cal', 'Dee']);
+})->group('PRF-03');
 
 test('the graph has one point per day for a month and one per month for 6 months and a year', function () {
     $agent = userWithRole('agent');

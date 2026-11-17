@@ -79,6 +79,6 @@ class Penalty extends BaseModel
 
     public function auditLabel(): string
     {
-        return 'Penalty: '.($this->user?->name ?? 'Company').' '.$this->currency.' '.$this->amount;
+        return 'Penalty: '.($this->user->name ?? 'Company').' '.$this->currency.' '.$this->amount;
     }
 }

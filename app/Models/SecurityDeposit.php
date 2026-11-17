@@ -3,12 +3,13 @@
 namespace App\Models;
 
 use App\Traits\Auditable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SecurityDeposit extends BaseModel
 {
-    use Auditable;
+    use Auditable, HasFactory;
 
     /**
      * @return array<string, string>
@@ -36,6 +37,6 @@ class SecurityDeposit extends BaseModel
 
     public function auditLabel(): string
     {
-        return 'Security deposit: '.($this->user?->name ?? '#'.$this->user_id);
+        return 'Security deposit: '.($this->user->name ?? '#'.$this->user_id);
     }
 }

@@ -143,4 +143,4 @@ test('notifications: bell feed, open marks read, users only see their own', func
     expect($mine->fresh()->read_at)->not->toBeNull();
 
     $this->get(route('notifications.open', $other->notifications()->first()->id))->assertNotFound();
-})->group('NOT-02');
+})->group('NAV-02');

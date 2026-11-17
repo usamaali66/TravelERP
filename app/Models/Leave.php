@@ -54,6 +54,6 @@ class Leave extends BaseModel
 
     public function auditLabel(): string
     {
-        return 'Leave: '.($this->user?->name ?? '#'.$this->user_id).' '.$this->from_date?->format('d M Y');
+        return 'Leave: '.($this->user->name ?? '#'.$this->user_id).' '.$this->from_date->format('d M Y');
     }
 }

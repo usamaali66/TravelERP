@@ -61,6 +61,7 @@
 @keyframes yf-grow-y { from { transform: scaleY(0) } to { transform: scaleY(1) } }
 @keyframes yf-highlight { 0% { box-shadow: inset 0 0 0 999px rgba(47, 111, 237, .16) } 100% { box-shadow: inset 0 0 0 999px rgba(47, 111, 237, 0) } }
 @keyframes yf-red-edge { 0% { box-shadow: inset 4px 0 0 var(--danger) } 100% { box-shadow: inset 4px 0 0 transparent } }
+@keyframes yf-glide { 0% { opacity: 0; transform: translateX(-56px) scale(.7) } 70% { opacity: 1; transform: translateX(4px) scale(1.04) } 100% { opacity: 1; transform: none } }
 @keyframes yf-dot-once { 0% { transform: scale(1) } 50% { transform: scale(1.7) } 100% { transform: scale(1) } }
 
 /* ---------- Declarative API: data-anim ---------- */
@@ -106,7 +107,6 @@
 .nav-link:hover { transform: translateX(3px); }
 .nav-link:hover > .icon { animation: yf-wobble 420ms var(--ease); }
 .nav-link.active { transform: none; }
-.nav-glider { position: absolute; left: 0; right: 0; top: 0; height: 40px; border-radius: 13px; background: var(--primary-100); opacity: 0; pointer-events: none; z-index: 0; transition: transform var(--dur) var(--ease), opacity var(--dur-fast); }
 .nav-children { transform-origin: top; }
 .nav-children:not([hidden]) { animation: yf-slide-down var(--dur) var(--ease) both; }
 .sidebar-collapse .icon { transition: transform var(--dur) var(--ease); }
@@ -187,8 +187,8 @@ th[aria-sort="descending"] .sort-icon { transform: rotate(180deg); }
 .badge.is-swap, .c-status.is-swap { animation: yf-fade-in var(--dur) ease both; }
 .c-pagination .secondary-button { transition: transform var(--dur-fast) var(--ease); }
 .c-pagination .secondary-button:hover { transform: translateX(2px); }
-.row-sweep { animation: yf-highlight 1100ms ease-out 1; }
-.row-new { animation: yf-highlight 1600ms ease-out 1; }
+.row-sweep:not(tr), tr.row-sweep > td { animation: yf-highlight 1100ms ease-out 1; }
+.row-new:not(tr), tr.row-new > td { animation: yf-highlight 1600ms ease-out 1; }
 .row-green { animation: yf-highlight 900ms ease-out 1; --danger: transparent; box-shadow: inset 0 0 0 999px rgba(22, 163, 74, .14); }
 .row-red-edge { animation: yf-red-edge 2.4s ease-out 1 both, yf-slide-down var(--dur) var(--ease) both; }
 .skeleton { position: relative; overflow: hidden; background: var(--surface-2); border-radius: 8px; color: transparent !important; }
@@ -269,6 +269,9 @@ th[aria-sort="descending"] .sort-icon { transform: rotate(180deg); }
 .login-card.is-wrong { animation: yf-shake 450ms var(--ease) 1; }
 .turbulence-icon { animation: yf-wobble 600ms var(--ease) 2; }
 .page-fade { animation: yf-fade-in var(--dur-slow) ease both; }
+.avatar-glide { animation: yf-glide 560ms var(--ease-spring) both; }
+.doc-preview-media { display: block; width: 100%; max-height: 72vh; object-fit: contain; border: 0; border-radius: 12px; background: var(--surface-2); }
+.doc-preview-frame { height: 72vh; }
 .tag-red.is-new { animation: yf-shake 450ms var(--ease) 1; }
 
 /* Phones: lighter scenes, no parallax */

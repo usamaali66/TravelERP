@@ -37,7 +37,7 @@ class StatementImporter
         rewind($handle);
 
         while (($row = fgetcsv($handle, 0, $delimiter)) !== false) {
-            if ($row === [null] || $row === []) {
+            if ($row === [null]) {
                 continue;
             }
             $rows[] = array_map(fn ($cell) => trim((string) $cell, " \t\n\r\0\x0B\xEF\xBB\xBF"), $row);
@@ -120,7 +120,7 @@ class StatementImporter
         try {
             $date = Carbon::createFromFormat('!'.$format, trim($value));
 
-            return $date === false ? null : $date->toDateString();
+            return $date?->toDateString();
         } catch (Throwable) {
             return null;
         }

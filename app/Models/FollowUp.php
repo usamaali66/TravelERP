@@ -66,7 +66,7 @@ class FollowUp extends BaseModel
             return FollowUpStatus::Green;
         }
 
-        return $this->scheduled_at !== null && $this->scheduled_at->lt(now())
+        return $this->scheduled_at->lt(now())
             ? FollowUpStatus::Red
             : FollowUpStatus::Yellow;
     }
@@ -89,10 +89,10 @@ class FollowUp extends BaseModel
     public function subject(): string
     {
         if ($this->booking_id !== null) {
-            return (string) ($this->booking?->invoice_no ?? 'Booking');
+            return (string) ($this->booking->invoice_no ?? 'Booking');
         }
 
-        return (string) ($this->inquiry?->name ?? 'Inquiry');
+        return (string) ($this->inquiry->name ?? 'Inquiry');
     }
 
     public function auditLabel(): string

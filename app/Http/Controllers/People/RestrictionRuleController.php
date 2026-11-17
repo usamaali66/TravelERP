@@ -11,6 +11,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 
+/**
+ * @extends ResourceController<RestrictionRule>
+ */
 class RestrictionRuleController extends ResourceController
 {
     protected string $model = RestrictionRule::class;
@@ -36,8 +39,8 @@ class RestrictionRuleController extends ResourceController
     {
         return [
             ['key' => 'name', 'label' => 'Rule', 'sort' => true],
-            ['key' => 'applies_to', 'label' => 'Applies to', 'value' => fn (Model $r): string => $r->applies_to->label()],
-            ['key' => 'default_amount', 'label' => 'Default amount', 'value' => fn (Model $r): string => money($r->default_amount, $r->currency, $r->currency === 'PKR' ? 0 : 2)],
+            ['key' => 'applies_to', 'label' => 'Applies to', 'value' => fn (RestrictionRule $r): string => $r->applies_to->label()],
+            ['key' => 'default_amount', 'label' => 'Default amount', 'value' => fn (RestrictionRule $r): string => money($r->default_amount, $r->currency, $r->currency === 'PKR' ? 0 : 2)],
             ['key' => 'penalties_count', 'label' => 'Penalties', 'sort' => true],
             ['key' => 'is_active', 'label' => 'Status', 'type' => 'active'],
         ];

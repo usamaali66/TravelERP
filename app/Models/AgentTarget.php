@@ -40,6 +40,6 @@ class AgentTarget extends BaseModel
 
     public function auditLabel(): string
     {
-        return 'Target: '.($this->user?->name ?? '#'.$this->user_id);
+        return 'Target: '.($this->user->name ?? '#'.$this->user_id);
     }
 }

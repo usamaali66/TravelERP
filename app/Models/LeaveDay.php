@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class LeaveDay extends BaseModel
 {
+    use HasFactory;
+
     public const BUCKET_PLANNED = 'planned';
 
     public const BUCKET_EMERGENCY = 'emergency';

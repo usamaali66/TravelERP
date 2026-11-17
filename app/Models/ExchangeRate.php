@@ -41,6 +41,6 @@ class ExchangeRate extends BaseModel
 
     public function auditLabel(): string
     {
-        return 'Rate '.$this->currency_code.' '.$this->effective_date?->format('d M Y');
+        return 'Rate '.$this->currency_code.' '.$this->effective_date->format('d M Y');
     }
 }

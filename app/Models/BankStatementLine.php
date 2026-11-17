@@ -50,6 +50,6 @@ class BankStatementLine extends BaseModel
 
     public function auditLabel(): string
     {
-        return 'Statement line '.$this->line_date?->format('d M Y').' '.$this->amount;
+        return 'Statement line '.$this->line_date->format('d M Y').' '.$this->amount;
     }
 }

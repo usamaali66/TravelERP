@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
@@ -111,6 +112,16 @@ class Booking extends BaseModel
     public function notes(): HasMany
     {
         return $this->hasMany(BookingNote::class)->latest();
+    }
+
+    /**
+     * The newest note, shown with its author and date on the booking list.
+     *
+     * @return HasOne<BookingNote, $this>
+     */
+    public function latestNote(): HasOne
+    {
+        return $this->hasOne(BookingNote::class)->latestOfMany();
     }
 
     /** @return HasMany<BookingStageLog, $this> */
