@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AuditController;
 use App\Http\Controllers\Admin\LookupController;
 use App\Http\Controllers\Admin\SettingController;
 use Illuminate\Support\Facades\Route;
@@ -15,3 +16,8 @@ Route::put('settings', [SettingController::class, 'update'])->name('settings.upd
 
 Route::post('lookups/reorder', [LookupController::class, 'reorder'])->name('lookups.reorder');
 Route::crud('lookups', LookupController::class);
+
+// Audit trail: read-only (GET routes only).
+Route::get('audit', [AuditController::class, 'index'])->name('audit.index');
+Route::get('audit/archive', [AuditController::class, 'archive'])->name('audit.archive');
+Route::get('audit/export', [AuditController::class, 'export'])->name('audit.export');
