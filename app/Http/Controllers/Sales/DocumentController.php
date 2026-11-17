@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Sales;
 
+use App\Enums\DataScope;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Document;
+use App\Models\Penalty;
 use App\Services\Audit\AuditLogger;
 use App\Services\Documents\DocumentService;
 use App\Support\Lookup;
@@ -140,9 +142,25 @@ class DocumentController extends Controller
     private function document(int $id): Document
     {
         $document = Document::query()->findOrFail($id);
+        $owner = $document->documentable;
+        $user = $this->user();
+
+        // Penalty evidence follows the penalty's own scope (restrictions and fines).
+        if ($owner instanceof Penalty) {
+            $visible = $owner->user_id === null
+                ? $user->scopeFor('restriction') === DataScope::All
+                : $owner->isVisibleTo($user);
+
+            if (! $visible || ! $user->canDo('restriction')) {
+                $this->deny();
+            }
+
+            return $document;
+        }
+
         $booking = $document->booking();
 
-        if ($booking === null || ! $booking->isVisibleTo($this->user())) {
+        if ($booking === null || ! $booking->isVisibleTo($user)) {
             $this->deny();
         }
 

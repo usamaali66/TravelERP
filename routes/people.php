@@ -1,8 +1,17 @@
 <?php
 
+use App\Http\Controllers\People\AdvanceController;
+use App\Http\Controllers\People\AttendanceController;
 use App\Http\Controllers\People\DepartmentController;
 use App\Http\Controllers\People\DesignationController;
+use App\Http\Controllers\People\LeaveController;
+use App\Http\Controllers\People\MySalaryController;
+use App\Http\Controllers\People\PenaltyController;
+use App\Http\Controllers\People\RestrictionRuleController;
 use App\Http\Controllers\People\RoleController;
+use App\Http\Controllers\People\SalaryController;
+use App\Http\Controllers\People\SecurityDepositController;
+use App\Http\Controllers\People\TeamSalaryController;
 use App\Http\Controllers\People\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,3 +28,23 @@ Route::post('users/{id}/password', [UserController::class, 'password'])->whereNu
 
 Route::crud('departments', DepartmentController::class);
 Route::crud('designations', DesignationController::class);
+
+Route::get('attendance', [AttendanceController::class, 'index'])->name('attendance.index');
+
+Route::crud('leaves', LeaveController::class);
+Route::post('leaves/{id}/decide', [LeaveController::class, 'decide'])->whereNumber('id')->name('leaves.decide');
+
+Route::crud('restrictions', RestrictionRuleController::class);
+Route::crud('penalties', PenaltyController::class);
+Route::post('penalties/{id}/cancel', [PenaltyController::class, 'cancel'])->whereNumber('id')->name('penalties.cancel');
+
+Route::crud('securities', SecurityDepositController::class, ['only' => ['index', 'edit', 'update']]);
+Route::crud('advances', AdvanceController::class);
+
+Route::crud('salaries', SalaryController::class, ['only' => ['index', 'create', 'store', 'show', 'delete', 'destroy']]);
+Route::post('salaries/preview', [SalaryController::class, 'preview'])->name('salaries.preview');
+Route::get('salaries/{id}/print', [SalaryController::class, 'print'])->whereNumber('id')->name('salaries.print');
+
+Route::get('my-salary', [MySalaryController::class, 'index'])->name('my-salary.index');
+Route::get('my-salary/{id}', [MySalaryController::class, 'show'])->whereNumber('id')->name('my-salary.show');
+Route::get('team-salary', [TeamSalaryController::class, 'index'])->name('team-salary.index');

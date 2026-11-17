@@ -2,6 +2,7 @@
 
 namespace Tests\Support;
 
+use App\Models\Advance;
 use App\Models\Airline;
 use App\Models\Booking;
 use App\Models\Customer;
@@ -11,12 +12,17 @@ use App\Models\DraftType;
 use App\Models\FollowUp;
 use App\Models\Inquiry;
 use App\Models\LookupValue;
+use App\Models\Penalty;
+use App\Models\RestrictionRule;
 use App\Models\Role;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Notifications\PortalNotification;
 use App\Services\Booking\DraftService;
 use App\Services\Documents\DocumentService;
+use App\Services\Leave\LeaveService;
+use App\Services\Payroll\PayrollService;
+use App\Services\Payroll\SecurityDepositService;
 use App\Support\PermissionMap;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Route;
@@ -173,6 +179,18 @@ class RouteProbe
             'sales.inquiries' => fn () => Inquiry::query()->create(['name' => 'Probe Lead', 'email' => 'lead@example.test', 'status' => 'new', 'assigned_to' => $this->actor->id])->id,
             'sales.followups' => fn () => FollowUp::query()->create(['booking_id' => $this->booking()->id, 'type' => 'payment_call', 'assigned_to' => $this->actor->id, 'scheduled_at' => now()->addDay()])->id,
             'sales.performance.agent' => fn () => $this->actor->id,
+            'people.leaves' => function (): int {
+                // Someone who reports to the actor (a manager may not decide their own leave).
+                $member = User::factory()->create(['reports_to_id' => $this->actor->id]);
+
+                return app(LeaveService::class)->apply($member, '2026-03-02', '2026-03-03', null, $this->actor)->id;
+            },
+            'people.restrictions' => fn () => RestrictionRule::query()->create(['name' => 'Probe rule', 'default_amount' => 500, 'currency' => 'PKR', 'applies_to' => 'agent'])->id,
+            'people.penalties' => fn () => Penalty::query()->create(['applies_to' => 'agent', 'user_id' => $this->actor->id, 'amount' => 100, 'currency' => 'PKR', 'penalty_date' => '2026-03-01', 'status' => 'active'])->id,
+            'people.securities' => fn () => app(SecurityDepositService::class)->account($this->actor)->id,
+            'people.advances' => fn () => Advance::query()->create(['user_id' => $this->actor->id, 'amount' => 10000, 'monthly_repayment' => 1000, 'balance_remaining' => 10000, 'given_on' => '2026-01-01', 'status' => 'open'])->id,
+            'people.salaries' => fn () => app(PayrollService::class)->save($this->actor, 2025, 1, [], $this->actor)->id,
+            'people.my-salary' => fn () => app(PayrollService::class)->save($this->actor, 2025, 2, [], $this->actor)->id,
             'admin.lookups' => fn () => LookupValue::query()->create(['group' => 'titles', 'key' => 'probe', 'label' => 'Probe', 'sort' => 999])->id,
             'profile.photo' => fn () => $this->actor->id,
             'notifications' => function (): string {

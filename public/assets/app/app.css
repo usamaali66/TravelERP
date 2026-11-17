@@ -435,3 +435,17 @@ textarea.mono, .segments { font-family: ui-monospace, Consolas, monospace; font-
 .medal-3 { background: linear-gradient(135deg, #a9c6ef, #7d9ccc); }
 .row-top > td { box-shadow: inset 0 0 0 999px rgba(22,163,74,.05); }
 .row-bottom > td { box-shadow: inset 0 0 0 999px rgba(229,72,77,.04); }
+
+/* ---------- People and payroll ---------- */
+.day-bar { position: relative; display: block; height: 8px; border-radius: 8px; background: var(--primary-100); overflow: hidden; }
+.day-bar .timeline-fill { position: absolute; top: 0; bottom: 0; border-radius: 8px; background: linear-gradient(90deg, var(--sky), var(--primary)); }
+.balance-ring { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.balance-ring svg { width: 54px; height: 54px; flex-shrink: 0; }
+.balance-ring strong { display: block; font-size: 20px; font-weight: 800; }
+.balance-ring small { color: var(--ink-muted); font-size: 13px; }
+.ring-sweep { transition: stroke-dasharray var(--dur-slow) var(--ease); }
+.slip h3 { color: var(--ink-muted); font-size: 13px; text-transform: uppercase; letter-spacing: .5px; }
+.net-box { display: grid; gap: 4px; padding: 16px; border-radius: 16px; background: var(--primary-50); border: 1px solid var(--primary-100); }
+.net-box span { color: var(--ink-muted); font-size: 13px; }
+.net-box strong { font-size: 28px; font-weight: 800; color: var(--primary-700); }
+.net-box small { color: var(--ink-muted); }
