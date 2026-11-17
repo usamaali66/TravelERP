@@ -156,7 +156,7 @@ class Booking extends BaseModel
         return $this->payment_type === PaymentType::Partial
             && Money::isPositive($this->remaining)
             && $this->due_date !== null
-            && $this->due_date->lte(Carbon::today(Settings::timezone()));
+            && $this->due_date->toDateString() <= Carbon::today(Settings::timezone())->toDateString();
     }
 
     public function route(): string

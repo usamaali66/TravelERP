@@ -8,6 +8,8 @@ use App\Models\Customer;
 use App\Models\Department;
 use App\Models\Designation;
 use App\Models\DraftType;
+use App\Models\FollowUp;
+use App\Models\Inquiry;
 use App\Models\LookupValue;
 use App\Models\Role;
 use App\Models\Supplier;
@@ -168,6 +170,8 @@ class RouteProbe
                 $this->actor,
             )->id,
             'sales.draft-types' => fn () => DraftType::query()->create(['name' => 'Probe type', 'slug' => 'probe-type', 'fields_schema' => [['key' => 'notes', 'label' => 'Notes', 'type' => 'textarea', 'required' => false]]])->id,
+            'sales.inquiries' => fn () => Inquiry::query()->create(['name' => 'Probe Lead', 'email' => 'lead@example.test', 'status' => 'new', 'assigned_to' => $this->actor->id])->id,
+            'sales.followups' => fn () => FollowUp::query()->create(['booking_id' => $this->booking()->id, 'type' => 'payment_call', 'assigned_to' => $this->actor->id, 'scheduled_at' => now()->addDay()])->id,
             'admin.lookups' => fn () => LookupValue::query()->create(['group' => 'titles', 'key' => 'probe', 'label' => 'Probe', 'sort' => 999])->id,
             'profile.photo' => fn () => $this->actor->id,
             'notifications' => function (): string {

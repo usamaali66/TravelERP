@@ -6,6 +6,8 @@ use App\Http\Controllers\Sales\CustomerController;
 use App\Http\Controllers\Sales\DocumentController;
 use App\Http\Controllers\Sales\DraftController;
 use App\Http\Controllers\Sales\DraftTypeController;
+use App\Http\Controllers\Sales\FollowUpController;
+use App\Http\Controllers\Sales\InquiryController;
 use App\Http\Controllers\Sales\PaymentController;
 use App\Http\Controllers\Sales\SupplierController;
 use Illuminate\Support\Facades\Route;
@@ -63,3 +65,8 @@ Route::post('drafts/{id}/apply', [DraftController::class, 'apply'])->whereNumber
 Route::get('drafts/{id}/print', [DraftController::class, 'print'])->whereNumber('id')->name('drafts.print');
 Route::post('drafts/{id}/email', [DraftController::class, 'email'])->whereNumber('id')->name('drafts.email');
 Route::crud('draft-types', DraftTypeController::class);
+
+// Inquiries (created only by the public API) and follow-ups
+Route::crud('inquiries', InquiryController::class, ['only' => ['index', 'show', 'edit', 'update', 'delete', 'destroy']]);
+Route::crud('followups', FollowUpController::class);
+Route::post('followups/{id}/complete', [FollowUpController::class, 'complete'])->whereNumber('id')->name('followups.complete');
