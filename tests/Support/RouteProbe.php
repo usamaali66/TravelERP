@@ -4,6 +4,9 @@ namespace Tests\Support;
 
 use App\Models\Advance;
 use App\Models\Airline;
+use App\Models\BankAccount;
+use App\Models\BankStatementImport;
+use App\Models\BankStatementLine;
 use App\Models\Booking;
 use App\Models\Customer;
 use App\Models\Department;
@@ -16,6 +19,8 @@ use App\Models\Penalty;
 use App\Models\RestrictionRule;
 use App\Models\Role;
 use App\Models\Supplier;
+use App\Models\SupplierAdjustment;
+use App\Models\SupplierPayment;
 use App\Models\User;
 use App\Notifications\PortalNotification;
 use App\Services\Booking\DraftService;
@@ -128,6 +133,11 @@ class RouteProbe
         return $this->cache['__booking'] ??= Booking::factory()->ownedBy($this->actor)->create();
     }
 
+    private function bankAccount(): BankAccount
+    {
+        return $this->cache['__bank'] ??= BankAccount::query()->create(['name' => 'Probe account', 'currency' => 'GBP']);
+    }
+
     private function parameter(string $routeName, string $parameter): mixed
     {
         foreach ($this->fixtures() as $prefix => $factory) {
@@ -191,6 +201,12 @@ class RouteProbe
             'people.advances' => fn () => Advance::query()->create(['user_id' => $this->actor->id, 'amount' => 10000, 'monthly_repayment' => 1000, 'balance_remaining' => 10000, 'given_on' => '2026-01-01', 'status' => 'open'])->id,
             'people.salaries' => fn () => app(PayrollService::class)->save($this->actor, 2025, 1, [], $this->actor)->id,
             'people.my-salary' => fn () => app(PayrollService::class)->save($this->actor, 2025, 2, [], $this->actor)->id,
+            'finance.ledger' => fn () => $this->booking()->supplier_id,
+            'finance.ledger-payments' => fn () => SupplierPayment::query()->create(['supplier_id' => $this->booking()->supplier_id, 'paid_on' => '2026-03-01', 'amount' => 100, 'currency' => 'GBP', 'exchange_rate' => 1, 'amount_gbp' => 100])->id,
+            'finance.ledger-adjustments' => fn () => SupplierAdjustment::query()->create(['supplier_id' => $this->booking()->supplier_id, 'adjusted_on' => '2026-03-01', 'kind' => 'refund', 'direction' => 'decrease', 'amount' => 10, 'currency' => 'GBP', 'exchange_rate' => 1, 'amount_gbp' => 10])->id,
+            'finance.bank-accounts' => fn () => BankAccount::query()->create(['name' => 'Probe deletable', 'currency' => 'GBP'])->id,
+            'finance.bank-imports' => fn () => BankStatementImport::query()->create(['bank_account_id' => $this->bankAccount()->id, 'original_name' => 'probe.csv'])->id,
+            'finance.bank-lines' => fn () => BankStatementLine::query()->create(['bank_account_id' => $this->bankAccount()->id, 'line_date' => '2026-03-01', 'amount' => 50, 'status' => 'unmatched'])->id,
             'admin.lookups' => fn () => LookupValue::query()->create(['group' => 'titles', 'key' => 'probe', 'label' => 'Probe', 'sort' => 999])->id,
             'profile.photo' => fn () => $this->actor->id,
             'notifications' => function (): string {

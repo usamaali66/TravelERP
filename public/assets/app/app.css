@@ -449,3 +449,15 @@ textarea.mono, .segments { font-family: ui-monospace, Consolas, monospace; font-
 .net-box span { color: var(--ink-muted); font-size: 13px; }
 .net-box strong { font-size: 28px; font-weight: 800; color: var(--primary-700); }
 .net-box small { color: var(--ink-muted); }
+
+/* ---------- Reconciliation ---------- */
+.recon-row { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 10px 16px; padding: 14px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--border); }
+.recon-row + .recon-row { margin-top: 10px; }
+.recon-line { display: grid; gap: 2px; }
+.recon-line strong { font-size: 18px; color: var(--ink); }
+.recon-suggestions { display: grid; gap: 8px; }
+.recon-suggestion { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #fff; border: 1px solid var(--border); }
+.recon-suggestion small { display: block; }
+.recon-dispute { grid-column: 1 / -1; }
+.check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+@media (max-width: 899px) { .recon-row { grid-template-columns: 1fr; } .recon-suggestion { grid-template-columns: 1fr; } }

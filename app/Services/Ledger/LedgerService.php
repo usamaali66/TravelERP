@@ -1,0 +1,215 @@
+<?php
+
+namespace App\Services\Ledger;
+
+use App\Enums\AdjustmentDirection;
+use App\Models\Booking;
+use App\Models\Supplier;
+use App\Models\SupplierAdjustment;
+use App\Models\SupplierPayment;
+use App\Models\User;
+use App\Services\Currency\RateService;
+use App\Support\Money;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Supplier ledger: how much is owed to each supplier and how much is left. Everything is derived
+ * from bookings, supplier payments and adjustments, so it can never go stale.
+ *
+ *   balance = owed (supplier cost of live bookings) − paid ± adjustments
+ */
+class LedgerService
+{
+    public function __construct(private readonly RateService $rates) {}
+
+    /**
+     * One row per supplier, largest balance first.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function summary(): Collection
+    {
+        $owed = Booking::query()->selectRaw('supplier_id, sum(supplier_cost_gbp) as total')->groupBy('supplier_id')->pluck('total', 'supplier_id');
+        $paid = SupplierPayment::query()->selectRaw('supplier_id, sum(amount_gbp) as total')->groupBy('supplier_id')->pluck('total', 'supplier_id');
+        $up = SupplierAdjustment::query()->where('direction', AdjustmentDirection::Increase->value)->selectRaw('supplier_id, sum(amount_gbp) as total')->groupBy('supplier_id')->pluck('total', 'supplier_id');
+        $down = SupplierAdjustment::query()->where('direction', AdjustmentDirection::Decrease->value)->selectRaw('supplier_id, sum(amount_gbp) as total')->groupBy('supplier_id')->pluck('total', 'supplier_id');
+
+        return Supplier::query()->orderBy('name')->get()->map(function (Supplier $supplier) use ($owed, $paid, $up, $down): array {
+            $o = (string) ($owed[$supplier->id] ?? 0);
+            $p = (string) ($paid[$supplier->id] ?? 0);
+            $adjust = Money::sub($up[$supplier->id] ?? 0, $down[$supplier->id] ?? 0);
+
+            return [
+                'supplier' => $supplier,
+                'owed' => Money::round($o),
+                'paid' => Money::round($p),
+                'adjustments' => Money::round($adjust),
+                'balance' => Money::round(Money::add(Money::sub($o, $p), $adjust)),
+                'by_currency' => $this->byCurrency($supplier),
+            ];
+        })->sortByDesc(fn (array $row) => (float) $row['balance'])->values();
+    }
+
+    /**
+     * The balance in each original currency (bookings, payments and adjustments in that currency).
+     *
+     * @return array<string, string>
+     */
+    public function byCurrency(Supplier $supplier): array
+    {
+        $result = [];
+
+        foreach (Booking::query()->where('supplier_id', $supplier->id)->selectRaw('supplier_cost_currency as c, sum(supplier_cost_amount) as t')->groupBy('supplier_cost_currency')->get() as $row) {
+            $result[$row->c] = Money::add($result[$row->c] ?? 0, $row->t);
+        }
+        foreach (SupplierPayment::query()->where('supplier_id', $supplier->id)->selectRaw('currency as c, sum(amount) as t')->groupBy('currency')->get() as $row) {
+            $result[$row->c] = Money::sub($result[$row->c] ?? 0, $row->t);
+        }
+        foreach (SupplierAdjustment::query()->where('supplier_id', $supplier->id)->get() as $adjustment) {
+            $result[$adjustment->currency] = $adjustment->direction === AdjustmentDirection::Increase
+                ? Money::add($result[$adjustment->currency] ?? 0, $adjustment->amount)
+                : Money::sub($result[$adjustment->currency] ?? 0, $adjustment->amount);
+        }
+
+        return array_map(fn ($value) => Money::round($value), $result);
+    }
+
+    /**
+     * Statement for a date range: opening balance, dated lines and running balance (GBP).
+     *
+     * @return array{opening: string, lines: list<array<string, mixed>>, closing: string}
+     */
+    public function statement(Supplier $supplier, string $from, string $to): array
+    {
+        $start = Carbon::parse($from, company_tz())->startOfDay();
+        $end = Carbon::parse($to, company_tz())->endOfDay();
+
+        $entries = collect();
+
+        foreach (Booking::query()->where('supplier_id', $supplier->id)->get() as $booking) {
+            $entries->push([
+                'date' => $booking->created_at->copy()->timezone(company_tz())->toDateString(),
+                'type' => 'Booking',
+                'reference' => $booking->invoice_no,
+                'description' => $booking->customer_name.' · '.$booking->route(),
+                'original' => Money::format($booking->supplier_cost_amount, $booking->supplier_cost_currency),
+                'debit' => (string) $booking->supplier_cost_gbp,
+                'credit' => '0',
+                'booking_id' => $booking->id,
+                'sort' => 1,
+            ]);
+        }
+        foreach (SupplierPayment::query()->where('supplier_id', $supplier->id)->get() as $payment) {
+            $entries->push([
+                'date' => $payment->paid_on->toDateString(),
+                'type' => 'Payment',
+                'reference' => $payment->reference ?: 'Payment #'.$payment->id,
+                'description' => trim(($payment->method ? lookup_label('payment_methods', $payment->method).' · ' : '').(string) $payment->note),
+                'original' => Money::format($payment->amount, $payment->currency),
+                'debit' => '0',
+                'credit' => (string) $payment->amount_gbp,
+                'booking_id' => null,
+                'sort' => 2,
+            ]);
+        }
+        foreach (SupplierAdjustment::query()->where('supplier_id', $supplier->id)->with('booking')->get() as $adjustment) {
+            $increase = $adjustment->direction === AdjustmentDirection::Increase;
+            $entries->push([
+                'date' => $adjustment->adjusted_on->toDateString(),
+                'type' => $adjustment->kindLabel(),
+                'reference' => $adjustment->booking?->invoice_no ?? 'Adjustment #'.$adjustment->id,
+                'description' => (string) $adjustment->note,
+                'original' => Money::format($adjustment->amount, $adjustment->currency),
+                'debit' => $increase ? (string) $adjustment->amount_gbp : '0',
+                'credit' => $increase ? '0' : (string) $adjustment->amount_gbp,
+                'booking_id' => $adjustment->booking_id,
+                'sort' => 3,
+            ]);
+        }
+
+        $entries = $entries->sortBy([['date', 'asc'], ['sort', 'asc']])->values();
+        $opening = '0';
+        $lines = [];
+        $running = '0';
+
+        foreach ($entries as $entry) {
+            $delta = Money::sub($entry['debit'], $entry['credit']);
+
+            if ($entry['date'] < $start->toDateString()) {
+                $opening = Money::add($opening, $delta);
+                $running = $opening;
+
+                continue;
+            }
+            if ($entry['date'] > $end->toDateString()) {
+                continue;
+            }
+
+            $running = Money::add($running, $delta);
+            $lines[] = [...$entry, 'debit' => Money::round($entry['debit']), 'credit' => Money::round($entry['credit']), 'balance' => Money::round($running)];
+        }
+
+        return ['opening' => Money::round($opening), 'lines' => $lines, 'closing' => Money::round($running)];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  list<int>  $bookingIds
+     */
+    public function recordPayment(Supplier $supplier, array $data, array $bookingIds, User $actor, ?SupplierPayment $payment = null): SupplierPayment
+    {
+        $rate = $this->rates->rate($data['currency'], $data['paid_on'], 'currency');
+
+        return DB::transaction(function () use ($supplier, $data, $bookingIds, $actor, $payment, $rate): SupplierPayment {
+            $values = [
+                'supplier_id' => $supplier->id,
+                'paid_on' => $data['paid_on'],
+                'amount' => Money::round($data['amount']),
+                'currency' => $data['currency'],
+                'exchange_rate' => $rate,
+                'amount_gbp' => Money::round(Money::mul($data['amount'], $rate)),
+                'method' => $data['method'] ?? null,
+                'reference' => $data['reference'] ?? null,
+                'note' => $data['note'] ?? null,
+            ];
+
+            $payment === null
+                ? $payment = SupplierPayment::query()->create([...$values, 'created_by' => $actor->id])
+                : $payment->update($values);
+
+            $payment->bookings()->sync(Booking::query()->where('supplier_id', $supplier->id)->whereIn('id', $bookingIds)->pluck('id'));
+
+            return $payment;
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function saveAdjustment(Supplier $supplier, array $data, User $actor, ?SupplierAdjustment $adjustment = null): SupplierAdjustment
+    {
+        $rate = $this->rates->rate($data['currency'], $data['adjusted_on'], 'currency');
+        $values = [
+            'supplier_id' => $supplier->id,
+            'booking_id' => $data['booking_id'] ?? null,
+            'adjusted_on' => $data['adjusted_on'],
+            'kind' => $data['kind'],
+            'direction' => $data['direction'],
+            'amount' => Money::round($data['amount']),
+            'currency' => $data['currency'],
+            'exchange_rate' => $rate,
+            'amount_gbp' => Money::round(Money::mul($data['amount'], $rate)),
+            'note' => $data['note'] ?? null,
+        ];
+
+        if ($adjustment === null) {
+            return SupplierAdjustment::query()->create([...$values, 'created_by' => $actor->id]);
+        }
+
+        $adjustment->update($values);
+
+        return $adjustment;
+    }
+}
