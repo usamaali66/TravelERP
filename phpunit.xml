@@ -19,6 +19,14 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <env name="ADMIN_NAME" value="Test Creator"/>
+        <env name="ADMIN_EMAIL" value="creator@example.test"/>
+        <env name="ADMIN_PASSWORD" value="creator-password-for-tests"/>
+        <env name="INQUIRY_API_KEY" value="test-inquiry-key"/>
+        <env name="DISCORD_WEBHOOK_URL" value=""/>
+        <env name="DOCUMENT_DISK" value="local"/>
+        <env name="CLOUDINARY_URL" value=""/>
+        <env name="APP_TIMEZONE" value="Asia/Karachi"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>

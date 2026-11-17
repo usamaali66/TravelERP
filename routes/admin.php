@@ -1,6 +1,17 @@
 <?php
 
+use App\Http\Controllers\Admin\LookupController;
+use App\Http\Controllers\Admin\SettingController;
+use Illuminate\Support\Facades\Route;
+
 /*
 | C. Control: audit trail, settings, lookups. Loaded inside the guarded group
 | (web + auth + app) with the "admin." name prefix.
 */
+
+Route::get('settings', [SettingController::class, 'index'])->name('settings.index');
+Route::get('settings/edit', [SettingController::class, 'edit'])->name('settings.edit');
+Route::put('settings', [SettingController::class, 'update'])->name('settings.update');
+
+Route::post('lookups/reorder', [LookupController::class, 'reorder'])->name('lookups.reorder');
+Route::crud('lookups', LookupController::class);

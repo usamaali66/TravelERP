@@ -1,0 +1,140 @@
+<?php
+
+namespace Tests\Support;
+
+use App\Models\Department;
+use App\Models\Designation;
+use App\Models\LookupValue;
+use App\Models\Role;
+use App\Models\User;
+use App\Notifications\PortalNotification;
+use App\Support\PermissionMap;
+use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\Route as RouteFacade;
+use RuntimeException;
+
+/**
+ * Drives the permission-matrix and smoke tests: lists every application route and builds
+ * the URL parameters each one needs, using records the acting user is allowed to reach.
+ *
+ * When a module adds routes with parameters, add its fixture to fixtures() below;
+ * a route without a fixture makes the matrix test fail on purpose.
+ */
+class RouteProbe
+{
+    /** @var array<string, mixed> */
+    private array $cache = [];
+
+    public function __construct(private readonly User $actor) {}
+
+    /**
+     * Every named route that belongs to the application (vendor and framework routes excluded).
+     *
+     * @return list<Route>
+     */
+    public static function routes(): array
+    {
+        $routes = [];
+
+        foreach (RouteFacade::getRoutes() as $route) {
+            $name = $route->getName();
+            $action = (string) ($route->getAction('controller') ?? '');
+
+            if ($name === null || ! str_starts_with($action, 'App\\')) {
+                continue;
+            }
+
+            $routes[] = $route;
+        }
+
+        return $routes;
+    }
+
+    /**
+     * Routes behind sign-in (everything except the login page and the public API).
+     *
+     * @return list<Route>
+     */
+    public static function guardedRoutes(): array
+    {
+        return array_values(array_filter(
+            self::routes(),
+            fn (Route $route): bool => ! in_array($route->getName(), ['login', 'login.store'], true)
+                && ! str_starts_with((string) $route->getName(), 'api.public.')
+        ));
+    }
+
+    /**
+     * What the seeded grid says about a role and a route: true = allowed, false = denied.
+     */
+    public static function expected(User $user, Route $route): bool
+    {
+        $requirements = PermissionMap::for($route->getName());
+
+        if ($requirements === null) {
+            return false;
+        }
+
+        if ($requirements === PermissionMap::ALWAYS) {
+            return true;
+        }
+
+        foreach ($requirements as [$feature, $switch]) {
+            if (! $user->canDo($feature, $switch)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public static function method(Route $route): string
+    {
+        return collect($route->methods())->first(fn (string $method): bool => $method !== 'HEAD') ?? 'GET';
+    }
+
+    public function url(Route $route): string
+    {
+        $parameters = [];
+
+        foreach ($route->parameterNames() as $parameter) {
+            $parameters[$parameter] = $this->parameter((string) $route->getName(), $parameter);
+        }
+
+        return route($route->getName(), $parameters, false);
+    }
+
+    private function parameter(string $routeName, string $parameter): mixed
+    {
+        foreach ($this->fixtures() as $prefix => $factory) {
+            if ($routeName === $prefix || str_starts_with($routeName, $prefix.'.')) {
+                return $this->cache[$prefix] ??= $factory();
+            }
+        }
+
+        throw new RuntimeException("RouteProbe has no fixture for route [{$routeName}] parameter [{$parameter}]. Add one in tests/Support/RouteProbe.php.");
+    }
+
+    /**
+     * Route-name prefix => factory of the record (or key) used for its {parameter}.
+     * Records are created inside the acting user's data scope, so a refusal can only come from a missing switch.
+     *
+     * @return array<string, callable(): mixed>
+     */
+    private function fixtures(): array
+    {
+        return [
+            'people.roles' => fn () => Role::query()->create(['name' => 'Probe role', 'slug' => 'probe-role'])->id,
+            'people.users' => fn () => User::factory()->create(['reports_to_id' => $this->actor->id])->id,
+            'people.departments' => fn () => Department::query()->create(['name' => 'Probe department'])->id,
+            'people.designations' => fn () => Designation::query()->create(['name' => 'Probe designation'])->id,
+            'admin.lookups' => fn () => LookupValue::query()->create(['group' => 'titles', 'key' => 'probe', 'label' => 'Probe', 'sort' => 999])->id,
+            'profile.photo' => fn () => $this->actor->id,
+            'notifications' => function (): string {
+                $this->actor->notify(new PortalNotification(PortalNotification::INQUIRY_ASSIGNED, 'Probe', 'Probe notification', route('dashboard')));
+
+                return (string) $this->actor->notifications()->firstOrFail()->id;
+            },
+        ];
+    }
+}

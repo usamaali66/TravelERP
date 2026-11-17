@@ -18,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -30,6 +31,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // Registered early so the route files (loaded while booting) can use Route::crud().
+        $this->registerCrudRoutes();
+
         $this->app->singleton(PermissionService::class);
         $this->app->singleton(ScopeResolver::class);
         $this->app->singleton(AuditLogger::class);
@@ -65,6 +69,51 @@ class AppServiceProvider extends ServiceProvider
         Blade::if('perm', fn (string $feature, string $switch = 'view'): bool => (bool) auth()->user()?->canDo($feature, $switch));
 
         View::composer(['layouts.app'], ShellComposer::class);
+    }
+
+    /**
+     * Route::crud('departments', DepartmentController::class): the standard List → Add → Edit → Delete
+     * routes of a simple module, including the delete confirmation page. Route names end in
+     * .index / .create / .store / .edit / .update / .delete / .destroy (and .export), which is what
+     * config/permissions.php maps to the five switches.
+     */
+    private function registerCrudRoutes(): void
+    {
+        Route::macro('crud', function (string $uri, string $controller, array $options = []): void {
+            $name = $options['name'] ?? $uri;
+            $only = $options['only'] ?? ['index', 'create', 'store', 'edit', 'update', 'delete', 'destroy'];
+            $has = fn (string $action): bool => in_array($action, $only, true);
+
+            Route::prefix($uri)->name($name.'.')->controller($controller)->group(function () use ($has): void {
+                if ($has('index')) {
+                    Route::get('/', 'index')->name('index');
+                }
+                if ($has('export')) {
+                    Route::get('export', 'export')->name('export');
+                }
+                if ($has('create')) {
+                    Route::get('create', 'create')->name('create');
+                }
+                if ($has('store')) {
+                    Route::post('/', 'store')->name('store');
+                }
+                if ($has('show')) {
+                    Route::get('{id}', 'show')->whereNumber('id')->name('show');
+                }
+                if ($has('edit')) {
+                    Route::get('{id}/edit', 'edit')->whereNumber('id')->name('edit');
+                }
+                if ($has('update')) {
+                    Route::put('{id}', 'update')->whereNumber('id')->name('update');
+                }
+                if ($has('delete')) {
+                    Route::get('{id}/delete', 'delete')->whereNumber('id')->name('delete');
+                }
+                if ($has('destroy')) {
+                    Route::delete('{id}', 'destroy')->whereNumber('id')->name('destroy');
+                }
+            });
+        });
     }
 
     /**

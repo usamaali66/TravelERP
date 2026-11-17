@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\DataScope;
 use App\Enums\PermissionSwitch;
 use App\Services\Access\PermissionService;
+use App\Services\Access\ScopeResolver;
 use App\Traits\Auditable;
 use App\Traits\VisibleToUser;
 use Database\Factories\UserFactory;
@@ -56,6 +57,13 @@ class User extends Authenticatable
             'must_change_password' => 'boolean',
             'reduce_motion' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Who reports to whom may have changed: drop the cached team lists.
+        static::saved(fn () => app(ScopeResolver::class)->forgetTeams());
+        static::deleted(fn () => app(ScopeResolver::class)->forgetTeams());
     }
 
     /** @return BelongsTo<Role, $this> */

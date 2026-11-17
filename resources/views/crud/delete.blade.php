@@ -1,0 +1,21 @@
+{{-- Shared delete confirmation page for the simple modules. --}}
+@extends('layouts.app')
+@section('title', 'Delete '.\Illuminate\Support\Str::lower($singular))
+
+@section('content')
+    <x-page-header :title="'Delete '.\Illuminate\Support\Str::lower($singular)"
+        :crumbs="[$plural => route($routeBase.'.index'), 'Delete' => null]" />
+
+    <x-confirm-delete
+        :title="'Delete '.data_get($record, $titleAttribute).'?'"
+        :what="'This '.\Illuminate\Support\Str::lower($singular).' will be removed.'"
+        :action="route($routeBase.'.destroy', $record)"
+        :cancel="route($routeBase.'.index')"
+        :blocked="$blocked">
+        <dl class="c-details">
+            @foreach ($summary as $label => $value)
+                <div><dt>{{ $label }}</dt><dd>{{ $value === '' ? '—' : $value }}</dd></div>
+            @endforeach
+        </dl>
+    </x-confirm-delete>
+@endsection
