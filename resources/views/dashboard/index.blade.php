@@ -64,9 +64,9 @@
                     <div class="chart-legend">
                         <span><i class="legend-dot amber"></i>This month</span>
                         <span><i class="legend-dot pale"></i>Last month</span>
-                        @perm('performance')
+                        @if (Route::has('sales.performance.index') && auth()->user()->canDo('performance'))
                             <a class="icon-button chart-detail" href="{{ route('sales.performance.index') }}" aria-label="Open performance">↗</a>
-                        @endperm
+                        @endif
                     </div>
                     <div class="chart-frame revenue-plot">
                         <x-chart id="profit-trend" type="line" currency="GBP" :labels="$trend['labels']"
@@ -86,14 +86,14 @@
                         <x-icon :name="$isNight ? 'moon' : 'sun'" @class(['greeting-icon', 'is-night' => $isNight]) data-anim="float" />
                         <div>
                             <strong>{{ $greeting }}, {{ \Illuminate\Support\Str::before($user->name, ' ') }}</strong>
-                            <span>{{ $shellCompany }}, in motion.</span>
+                            <span>{{ setting('company_name', 'YourFlights') }}, in motion.</span>
                         </div>
                     </div>
                     <div class="live-update">
                         <div class="live-message">
                             <span class="live-event-icon"><x-icon name="plane" /></span>
                             <div>
-                                <strong>{{ $shellReminders }} {{ \Illuminate\Support\Str::plural('flight', $shellReminders) }} in the next 1–3 days</strong>
+                                <strong>{{ $reminderCount }} {{ \Illuminate\Support\Str::plural('flight', $reminderCount) }} in the next 1–3 days</strong>
                                 <span>{{ $due['count'] }} overdue {{ \Illuminate\Support\Str::plural('payment', $due['count']) }} to collect</span>
                             </div>
                         </div>

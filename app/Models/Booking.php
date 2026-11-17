@@ -189,10 +189,8 @@ class Booking extends BaseModel
         $today = Carbon::today(Settings::timezone());
 
         $query->where('stage', '!=', BookingStage::Clear->value)
-            ->whereBetween('departure_date', [
-                $today->copy()->addDays(Settings::int('reminder_min_days', 1))->toDateString(),
-                $today->copy()->addDays(Settings::int('reminder_max_days', 3))->toDateString(),
-            ]);
+            ->whereDate('departure_date', '>=', $today->copy()->addDays(Settings::int('reminder_min_days', 1))->toDateString())
+            ->whereDate('departure_date', '<=', $today->copy()->addDays(Settings::int('reminder_max_days', 3))->toDateString());
     }
 
     /**
@@ -205,7 +203,7 @@ class Booking extends BaseModel
         $query->where('payment_type', PaymentType::Partial->value)
             ->where('remaining', '>', 0)
             ->whereNotNull('due_date')
-            ->where('due_date', '<=', Carbon::today(Settings::timezone())->toDateString());
+            ->whereDate('due_date', '<=', Carbon::today(Settings::timezone())->toDateString());
     }
 
     /**

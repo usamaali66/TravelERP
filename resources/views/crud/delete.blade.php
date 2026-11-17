@@ -4,13 +4,13 @@
 
 @section('content')
     <x-page-header :title="'Delete '.\Illuminate\Support\Str::lower($singular)"
-        :crumbs="[$plural => route($routeBase.'.index'), 'Delete' => null]" />
+        :crumbs="[$plural => $indexUrl ?? route($routeBase.'.index'), 'Delete' => null]" />
 
     <x-confirm-delete
         :title="'Delete '.data_get($record, $titleAttribute).'?'"
         :what="'This '.\Illuminate\Support\Str::lower($singular).' will be removed.'"
         :action="route($routeBase.'.destroy', $record)"
-        :cancel="route($routeBase.'.index')"
+        :cancel="$cancelUrl ?? route($routeBase.'.index')"
         :blocked="$blocked">
         <dl class="c-details">
             @foreach ($summary as $label => $value)

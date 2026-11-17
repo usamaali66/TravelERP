@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Booking;
 use App\Services\Performance\DashboardService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Route;
@@ -43,13 +44,14 @@ class DashboardController extends Controller
                 'pipeline' => $dashboard->pipeline($user),
                 'upcoming' => $dashboard->upcomingFlights($user),
                 'reminders' => $dashboard->flightReminders($user),
+                'reminderCount' => Booking::query()->visibleTo($user)->inReminderWindow()->count(),
                 'sources' => $dashboard->paymentSources($user),
                 'recent' => $dashboard->recentBookings($user),
                 'today' => $dashboard->todaysBookings($user),
                 'destinations' => $dashboard->topDestinations($user),
                 'due' => $dashboard->dueAlerts($user),
                 'target' => $user->canDo('target') ? $dashboard->target($user) : null,
-                'followUps' => $user->canDo('followup') ? $dashboard->followUpTags($user) : null,
+                'followUps' => $user->canDo('followup') && Route::has('sales.followups.index') ? $dashboard->followUpTags($user) : null,
                 'monthLabel' => Carbon::now(company_tz())->format('F Y'),
             ];
         }

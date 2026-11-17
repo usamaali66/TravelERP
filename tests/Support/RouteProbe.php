@@ -3,6 +3,7 @@
 namespace Tests\Support;
 
 use App\Models\Airline;
+use App\Models\Booking;
 use App\Models\Customer;
 use App\Models\Department;
 use App\Models\Designation;
@@ -107,6 +108,14 @@ class RouteProbe
         return route($route->getName(), $parameters, false);
     }
 
+    /**
+     * One booking owned by the actor (so it is inside every scope).
+     */
+    private function booking(): Booking
+    {
+        return $this->cache['__booking'] ??= Booking::factory()->ownedBy($this->actor)->create();
+    }
+
     private function parameter(string $routeName, string $parameter): mixed
     {
         foreach ($this->fixtures() as $prefix => $factory) {
@@ -134,6 +143,15 @@ class RouteProbe
             'sales.suppliers' => fn () => Supplier::query()->create(['name' => 'Probe supplier', 'billing_currency' => 'GBP'])->id,
             'sales.airlines' => fn () => Airline::query()->create(['code' => 'PB', 'name' => 'Probe Air'])->id,
             'sales.customers' => fn () => Customer::query()->create(['name' => 'Probe Customer', 'phone' => '+44 7700 900999'])->id,
+            'sales.bookings' => fn () => $this->booking()->id,
+            'sales.payments.create' => fn () => $this->booking()->id,
+            'sales.payments.store' => fn () => $this->booking()->id,
+            'sales.payments.request' => fn () => $this->booking()->id,
+            'sales.payments.request-send' => fn () => $this->booking()->id,
+            'sales.payments' => fn () => $this->booking()->payments()->create([
+                'amount' => '10.00', 'currency' => 'GBP', 'exchange_rate' => 1, 'amount_gbp' => '10.00',
+                'method' => 'bank_transfer', 'source' => 'bank_transfer', 'paid_at' => now()->toDateString(),
+            ])->id,
             'admin.lookups' => fn () => LookupValue::query()->create(['group' => 'titles', 'key' => 'probe', 'label' => 'Probe', 'sort' => 999])->id,
             'profile.photo' => fn () => $this->actor->id,
             'notifications' => function (): string {
