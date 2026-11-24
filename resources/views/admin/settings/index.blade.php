@@ -33,6 +33,10 @@
                                     @case($setting['key'] === 'timezone')
                                         <x-form.select :name="$name" :label="$setting['label']" :options="$timezones" :value="$setting['value']" :required="true" :placeholder="false" />
                                         @break
+                                    @case($setting['key'] === 'attendance_timezone')
+                                        <x-form.select :name="$name" :label="$setting['label']" :options="$timezones" :value="$setting['value']" :required="true" :placeholder="false"
+                                            hint="Shift times are entered in this time zone. A shift whose end is earlier than its start runs past midnight." />
+                                        @break
                                     @case($setting['key'] === 'base_currency')
                                         <x-form.select :name="$name" :label="$setting['label']" :options="collect($currencies)->map(fn ($n, $c) => $c.' · '.$n)->all()" :value="$setting['value']" :required="true" :placeholder="false"
                                             hint="Sales, profit and reports are kept in this currency." />

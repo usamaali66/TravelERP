@@ -74,9 +74,17 @@ test('the user form validates required and unique fields', function (array $inpu
     'password min 10' => [['password' => 'short'], 'password'],
     'basic salary required' => [['basic_salary' => ''], 'basic_salary'],
     'negative salary' => [['basic_salary' => '-1'], 'basic_salary'],
-    'shift end after start' => [['shift_start' => '18:00', 'shift_end' => '09:00'], 'shift_end'],
+    'shift end differs from start' => [['shift_start' => '18:00', 'shift_end' => '18:00'], 'shift_end'],
     'unknown role' => [['role_id' => 99999], 'role_id'],
 ])->group('ROL-11');
+
+test('an overnight shift (end earlier than start) is allowed', function () {
+    actingAsRole('creator');
+
+    $this->post(route('people.users.store'), validUserInput(['shift_start' => '18:15', 'shift_end' => '03:00']))->assertSessionHasNoErrors();
+
+    expect(User::query()->where('email', validUserInput()['email'])->value('shift_end'))->toStartWith('03:00');
+})->group('ROL-11', 'ATT-01');
 
 test('editing a user saves the changes and can change the role', function () {
     actingAsRole('creator');

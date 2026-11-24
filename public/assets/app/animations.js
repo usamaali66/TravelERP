@@ -1,5 +1,5 @@
 /*
- * YourFlights animation helpers. No dependencies.
+ * Your Flight Hub Ltd animation helpers. No dependencies.
  *
  * Declarative API (see docs/ANIMATIONS.md):
  *   data-anim="fade-up|fade-in|slide-left|slide-right|zoom-in|pop|draw|float|pulse|shake|fly-in"
@@ -66,7 +66,9 @@
             revealer.unobserve(entry.target);
           }
         });
-      }, { threshold: 0.08, rootMargin: '0px 0px -4% 0px' });
+      // threshold 0: reveal as soon as any part is on screen. A ratio threshold never fires for blocks
+      // much taller than the screen (a long bookings table), which then stayed invisible until scrolled.
+      }, { threshold: 0, rootMargin: '0px 0px -4% 0px' });
     }
     targets.forEach(function (el) { revealer.observe(el); });
   }

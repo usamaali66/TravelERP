@@ -18,7 +18,7 @@
     </style>
 </head>
 <body>
-    <div class="head"><h1>{{ setting('company_name', 'YourFlights') }} · Salary slip · {{ $salary->periodLabel() }}</h1></div>
+    <div class="head"><h1>{{ setting('company_name', 'Your Flight Hub Ltd') }} · Salary slip · {{ $salary->periodLabel() }}</h1></div>
     <div class="body">
         <p class="meta">{{ $salary->user?->name }} · {{ $salary->user?->designation?->name }} · Basic {{ money($salary->basic_salary, 'PKR', 0) }} · {{ $salary->working_days }} working days</p>
         <h3>Money in</h3>

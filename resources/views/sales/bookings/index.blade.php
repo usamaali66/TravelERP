@@ -121,6 +121,8 @@
                         {{ $booking->customer_name }}<small class="c-cell-note">{{ $booking->phone }}</small>
                         @if ($note = $booking->latestNote)
                             <small class="c-cell-note" title="{{ $note->body }}"><x-icon name="note" /> {{ $note->author?->name }}, {{ fmt_date($note->created_at) }}: {{ str($note->body)->limit(40) }}</small>
+                        @else
+                            <small class="c-cell-note is-empty"><x-icon name="note" /> No notes yet</small>
                         @endif
                     </td>
                     <td class="nowrap">{{ $booking->route() }}</td>

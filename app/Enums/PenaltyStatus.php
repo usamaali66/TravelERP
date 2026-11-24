@@ -5,6 +5,7 @@ namespace App\Enums;
 enum PenaltyStatus: string
 {
     case Active = 'active';
+    case Relieved = 'relieved';
     case Cancelled = 'cancelled';
 
     public function label(): string
@@ -14,6 +15,10 @@ enum PenaltyStatus: string
 
     public function badge(): string
     {
-        return $this === self::Active ? 'danger' : 'neutral';
+        return match ($this) {
+            self::Active => 'danger',
+            self::Relieved => 'success',
+            self::Cancelled => 'neutral',
+        };
     }
 }

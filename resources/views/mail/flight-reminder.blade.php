@@ -15,5 +15,5 @@
     @if ((float) $booking->remaining > 0)
         <p>Please note that <strong>{{ money($booking->remaining) }}</strong> is still due on this booking.</p>
     @endif
-    <p>Have a pleasant journey,<br>{{ setting('company_name', 'YourFlights') }}</p>
+    <p>Have a pleasant journey,<br>{{ setting('company_name', 'Your Flight Hub Ltd') }}</p>
 @endsection

@@ -139,7 +139,7 @@ class ReminderService
         $overdue = Booking::query()->overdue()->with('creator')->orderBy('due_date')->get();
         $red = FollowUp::query()->withStatus('red')->with('assignee')->get();
 
-        $lines = ['**'.Settings::string('company_name', 'YourFlights').' · daily reminder · '.$today->format('d M Y').'**'];
+        $lines = ['**'.Settings::string('company_name', 'Your Flight Hub Ltd').' · daily reminder · '.$today->format('d M Y').'**'];
         $lines[] = '';
         $lines[] = '✈️ Flights in the next '.Settings::int('reminder_min_days', 1).'–'.Settings::int('reminder_max_days', 3).' days: '.$flights->count();
         foreach ($flights->take(15) as $booking) {

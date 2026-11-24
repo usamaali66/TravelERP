@@ -13,5 +13,5 @@
     @if ((float) $booking->remaining > 0 && $booking->due_date)
         <p>The remaining balance is due by <strong>{{ fmt_date($booking->due_date) }}</strong>.</p>
     @endif
-    <p>Kind regards,<br>{{ setting('company_name', 'YourFlights') }}</p>
+    <p>Kind regards,<br>{{ setting('company_name', 'Your Flight Hub Ltd') }}</p>
 @endsection

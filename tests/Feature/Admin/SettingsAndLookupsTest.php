@@ -93,6 +93,7 @@ test('invalid settings are refused', function (array $overrides, string $field) 
     $this->put(route('admin.settings.update'), settingsInput($overrides))->assertSessionHasErrors($field);
 })->with([
     'unknown time zone' => [['timezone' => 'Mars/Olympus'], 'settings.timezone'],
+    'unknown attendance time zone' => [['attendance_timezone' => 'Mars/Olympus'], 'settings.attendance_timezone'],
     'window ends before it starts' => [['reminder_min_days' => '5', 'reminder_max_days' => '2'], 'settings.reminder_max_days'],
     'send days not a list' => [['reminder_send_days' => 'three,one'], 'settings.reminder_send_days'],
     'working days out of range' => [['working_days_per_month' => '0'], 'settings.working_days_per_month'],

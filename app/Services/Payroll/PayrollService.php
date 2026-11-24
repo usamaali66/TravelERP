@@ -28,7 +28,9 @@ use Illuminate\Validation\ValidationException;
  *
  *   daily rate   = basic ÷ working days
  *   half days    = basic ÷ (working days × 2) × half days
- *   lates        = floor(lates ÷ lates_per_day) × daily rate
+ *   lates        = floor(lates ÷ lates_per_day) × daily rate, only while late fines are off (late_fine_amount_pkr = 0);
+ *                  otherwise every late arrival is a fine (LateFineService) and is deducted with the fines
+ *   fines        = the month's agent fines (active or relieved); fine relief given by the admin is added back
  *   unpaid days  = daily rate × days (typed) and daily rate × unpaid leave days
  *   profit bonus = setting amount, added only when ticked and the month's profit reached the threshold
  *   net          = total in − total out
@@ -55,7 +57,7 @@ class PayrollService
         $workingDays = max(1, (int) ($in['working_days'] ?? 26));
         $daily = Money::div($basic, (string) $workingDays);
         $latesPerDay = max(1, (int) ($in['lates_per_day'] ?? 3));
-        $lateDays = intdiv(max(0, (int) ($in['lates'] ?? 0)), $latesPerDay);
+        $lateDays = ($in['late_day_deduction'] ?? true) ? intdiv(max(0, (int) ($in['lates'] ?? 0)), $latesPerDay) : 0;
 
         $lines = [];
         $add = function (string $kind, string $code, string $label, mixed $amount, array $meta = []) use (&$lines): void {
@@ -75,6 +77,7 @@ class PayrollService
         $holidayDays = Money::normalize($in['holiday_payout_days'] ?? 0);
         $add(SalaryLine::IN, 'holiday_payout', 'Holiday payout', Money::mul($daily, $holidayDays), ['days' => $holidayDays]);
         $add(SalaryLine::IN, 'security_payback', 'Security paid back', $in['security_payback'] ?? 0);
+        $add(SalaryLine::IN, 'fine_relief', 'Fine relief', $in['fine_relief'] ?? 0);
 
         $unpaid = (int) ($in['unpaid_days'] ?? 0);
         $add(SalaryLine::OUT, 'unpaid_days', 'Unpaid (absent) days', Money::mul($daily, (string) $unpaid), ['days' => $unpaid]);
@@ -117,21 +120,26 @@ class PayrollService
         $monthEnd = Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
 
         $fines = '0';
+        $relief = '0';
         $fineWarnings = [];
         foreach ($penalties as $penalty) {
             $pkr = $this->currency->convert($penalty->amount, $penalty->currency, 'PKR', $penalty->penalty_date);
-            if ($pkr === null) {
+            $reliefPkr = $penalty->hasRelief() ? $this->currency->convert($penalty->relief_amount, $penalty->currency, 'PKR', $penalty->penalty_date) : '0';
+            if ($pkr === null || $reliefPkr === null) {
                 $fineWarnings[] = 'No exchange rate to convert the '.$penalty->currency.' penalty of '.fmt_date($penalty->penalty_date).'.';
 
                 continue;
             }
             $fines = Money::add($fines, $pkr);
+            $relief = Money::add($relief, $reliefPkr);
         }
+        $includeFines = (bool) ($typed['include_penalties'] ?? true);
 
         $inputs = [
             'basic_salary' => (string) $user->basic_salary,
             'working_days' => (int) ($typed['working_days'] ?? Settings::int('working_days_per_month', 26)),
             'lates_per_day' => Settings::int('lates_per_day', 3),
+            'late_day_deduction' => ! LateFineService::enabled(),
             'lates' => (int) ($typed['lates'] ?? $this->attendance->latesInMonth($user->id, $year, $month)),
             'unpaid_days' => (int) ($typed['unpaid_days'] ?? 0),
             'half_days' => (int) ($typed['half_days'] ?? 0),
@@ -143,7 +151,8 @@ class PayrollService
             'profit_bonus_amount' => Settings::get('profit_bonus_amount_pkr', '10000'),
             'holiday_payout_days' => min((float) ($typed['holiday_payout_days'] ?? 0), (float) ($allowance->remaining_days ?? 0)),
             'security_payback' => Money::min($typed['security_payback'] ?? 0, $deposit->balance),
-            'fines' => ($typed['include_penalties'] ?? true) ? $fines : '0',
+            'fines' => $includeFines ? $fines : '0',
+            'fine_relief' => $includeFines ? $relief : '0',
             'advance' => $advance ? Money::min($advance->monthly_repayment, $advance->balance_remaining) : '0',
             'security' => (string) $user->security_amount,
         ];
@@ -159,6 +168,9 @@ class PayrollService
             'bonus_reached' => $bonusReached,
             'advance' => $advance,
             'penalties' => $penalties,
+            'fines_total' => Money::round($fines),
+            'fine_relief_total' => Money::round($relief),
+            'late_fine_amount' => LateFineService::enabled() ? LateFineService::amount() : null,
             'allowance' => $allowance,
             'deposit' => $deposit,
             'pkr_rate' => $rate,

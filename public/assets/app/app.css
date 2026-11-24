@@ -1,5 +1,5 @@
 /*
- * YourFlights components the template does not ship (login, tabs, toasts stack, boarding pass,
+ * Your Flight Hub Ltd components the template does not ship (login, tabs, toasts stack, boarding pass,
  * pipeline, permission grid ...). Colours come from theme.css tokens only.
  */
 
@@ -108,6 +108,8 @@ main#main-content { display: block; min-width: 0; padding-bottom: 28px; }
 .button-strip .secondary-button.is-active { color: #fff; background: linear-gradient(180deg, var(--primary), var(--primary-600)); border-color: var(--primary-600); }
 .button-strip .secondary-button.is-active .count-badge { background: #fff; color: var(--danger-ink); }
 .c-row-actions { flex-wrap: wrap; }
+/* In tables the buttons stay on one line (the table scrolls sideways); wrapping stacked them and made each row ~300 px tall. */
+td .c-row-actions { flex-wrap: nowrap; }
 .c-row-actions form { display: inline-flex; }
 .c-row-actions .secondary-button { color: var(--primary-700); background: #fff; border-color: var(--border); }
 .c-row-actions .secondary-button.is-danger { color: var(--danger-ink); }
@@ -217,6 +219,21 @@ dialog { border: 1.5px solid #fff; }
 /* ---------- Timeline ---------- */
 .timeline { position: relative; display: grid; gap: 14px; padding-left: 22px; }
 .timeline::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 2px; background: var(--border); border-radius: 2px; }
+/* Booking list: a booking without notes still shows the note line, faded. */
+.c-cell-note.is-empty { opacity: .55; font-style: italic; }
+
+/* Latest note under the booking (booking page). */
+.latest-note { display: flex; align-items: flex-start; gap: 14px; padding: 16px 20px; }
+.latest-note-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: var(--primary); background: var(--primary-50, #eef4ff); }
+.latest-note-icon svg { width: 18px; height: 18px; }
+.latest-note-body { flex: 1; min-width: 0; }
+.latest-note-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.latest-note-head strong { font-size: 14px; }
+.latest-note-head small { color: var(--ink-muted); font-size: 12.5px; }
+.latest-note-body p { margin-top: 4px; font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.latest-note .secondary-button { flex: none; }
+@media (max-width: 640px) { .latest-note { flex-wrap: wrap; } .latest-note .secondary-button { width: 100%; justify-content: center; } }
+
 .timeline-item { position: relative; }
 .timeline-item::before { content: ""; position: absolute; left: -21px; top: 5px; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 3px solid var(--primary); }
 .timeline-item strong { font-size: 14px; }

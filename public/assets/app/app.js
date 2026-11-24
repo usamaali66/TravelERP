@@ -1,5 +1,5 @@
 /*
- * YourFlights page behaviour (no dependencies): toasts, header menus, dialogs, tabs,
+ * Your Flight Hub Ltd page behaviour (no dependencies): toasts, header menus, dialogs, tabs,
  * the live clock, the flight-reminder badge, the notification bell and form states.
  * Animations live in animations.js; this file only calls its helpers.
  */
@@ -126,7 +126,7 @@
     var line = root.querySelector('.tabs-underline');
     var scope = root.closest('[data-tabs-scope]') || document;
 
-    function select(tab, focus) {
+    function select(tab, focus, initial) {
       tabs.forEach(function (t) {
         var on = t === tab;
         t.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -139,7 +139,9 @@
         line.style.transform = 'translateX(' + tab.offsetLeft + 'px)';
       }
       if (focus) { tab.focus(); }
-      if (root.hasAttribute('data-tabs-hash') && history.replaceState) { history.replaceState(null, '', '#' + tab.getAttribute('aria-controls')); }
+      // Only a tab the user picks goes into the address. Writing the hash while the page loads makes the
+      // browser jump to the tab panel on load, hiding the top of the page.
+      if (!initial && root.hasAttribute('data-tabs-hash') && history.replaceState) { history.replaceState(null, '', '#' + tab.getAttribute('aria-controls')); }
       if (YF.anim && YF.anim.refresh) { YF.anim.refresh(scope); }
       window.dispatchEvent(new Event('resize'));
     }
@@ -154,12 +156,26 @@
 
     var initial = tabs.filter(function (t) { return '#' + t.getAttribute('aria-controls') === window.location.hash; })[0]
       || tabs.filter(function (t) { return t.getAttribute('aria-selected') === 'true'; })[0] || tabs[0];
-    if (initial) { select(initial, false); }
+    if (initial) { select(initial, false, true); }
     window.addEventListener('resize', function () {
       var current = tabs.filter(function (t) { return t.getAttribute('aria-selected') === 'true'; })[0];
       if (current && line) { line.style.width = current.offsetWidth + 'px'; line.style.transform = 'translateX(' + current.offsetLeft + 'px)'; }
     });
   }
+
+  /* ---------- Links that open a tab on the same page (e.g. "All notes" under the booking) ---------- */
+  document.addEventListener('click', function (e) {
+    var link = e.target.closest('[data-open-tab]');
+    if (!link) { return; }
+    var id = link.getAttribute('data-open-tab');
+    var tab = document.querySelector('[role="tab"][aria-controls="' + id + '"]');
+    if (!tab) { return; }
+    e.preventDefault();
+    tab.click();
+    tab.scrollIntoView({ block: 'start', behavior: anim.isOff() ? 'auto' : 'smooth' });
+    var field = document.querySelector('#' + id + ' textarea');
+    if (field) { field.focus({ preventScroll: true }); }
+  });
 
   /* ---------- Live clock in the company time zone ---------- */
   function initClock() {

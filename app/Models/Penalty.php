@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\PenaltyStatus;
 use App\Enums\PenaltyTarget;
+use App\Support\Money;
 use App\Traits\Auditable;
 use App\Traits\VisibleToUser;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,6 +27,8 @@ class Penalty extends BaseModel
     {
         return [
             'amount' => 'decimal:2',
+            'relief_amount' => 'decimal:2',
+            'relieved_at' => 'datetime',
             'penalty_date' => 'date',
             'applies_to' => PenaltyTarget::class,
             'status' => PenaltyStatus::class,
@@ -50,6 +53,31 @@ class Penalty extends BaseModel
         return $this->belongsTo(Booking::class)->withTrashed();
     }
 
+    /** @return BelongsTo<Attendance, $this> */
+    public function attendance(): BelongsTo
+    {
+        return $this->belongsTo(Attendance::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function relievedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'relieved_by')->withTrashed();
+    }
+
+    /**
+     * What is still charged after relief.
+     */
+    public function netAmount(): string
+    {
+        return Money::round(Money::sub((string) $this->amount, (string) ($this->relief_amount ?? 0)));
+    }
+
+    public function hasRelief(): bool
+    {
+        return Money::isPositive((string) ($this->relief_amount ?? 0));
+    }
+
     /** @return BelongsTo<Salary, $this> */
     public function salary(): BelongsTo
     {
@@ -63,14 +91,15 @@ class Penalty extends BaseModel
     }
 
     /**
-     * Active agent penalties of one person in one month that no salary slip has taken yet.
+     * Agent penalties (active or relieved) of one person in one month that no salary slip has taken yet.
+     * Relieved ones go on the slip with their relief; cancelled ones do not.
      *
      * @param  Builder<Penalty>  $query
      */
     public function scopeDueForSalary(Builder $query, int $userId, int $year, int $month): void
     {
         $query->where('applies_to', PenaltyTarget::Agent->value)
-            ->where('status', PenaltyStatus::Active->value)
+            ->whereIn('status', [PenaltyStatus::Active->value, PenaltyStatus::Relieved->value])
             ->where('user_id', $userId)
             ->whereNull('taken_in_salary_id')
             ->whereYear('penalty_date', $year)

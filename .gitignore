@@ -25,3 +25,10 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Never commit database dumps, backups or environment files (they hold customer data and secrets)
+*.sql
+*.sql.gz
+*.sql.zip
+.env.*
+!.env.example

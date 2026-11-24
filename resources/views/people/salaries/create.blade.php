@@ -34,7 +34,10 @@
                     <x-form.input name="working_days" type="number" label="Working days" :value="$typed['working_days'] ?? $preview['inputs']['working_days']" min="1" max="31" />
                     <x-form.input name="unpaid_days" type="number" label="Unpaid (absent) days" :value="$typed['unpaid_days'] ?? 0" min="0" max="31" />
                     <x-form.input name="half_days" type="number" label="Half days" :value="$typed['half_days'] ?? 0" min="0" max="31" />
-                    <x-form.input name="lates" type="number" label="Late arrivals" :value="$preview['inputs']['lates']" min="0" :hint="'Counted from attendance. '.setting('lates_per_day', 3).' lates = 1 day.'" />
+                    <x-form.input name="lates" type="number" label="Late arrivals" :value="$preview['inputs']['lates']" min="0"
+                        :hint="$preview['late_fine_amount'] !== null
+                            ? 'Counted from attendance. Each late is fined '.money($preview['late_fine_amount'], 'PKR', 0).' (see Fines below); no day is deducted.'
+                            : 'Counted from attendance. '.setting('lates_per_day', 3).' lates = 1 day.'" />
                     <x-form.money name="commission" label="Commission" currency="PKR" :value="$typed['commission'] ?? 0" />
                     <x-form.money name="other_bonus" label="Other bonus" currency="PKR" :value="$typed['other_bonus'] ?? 0" />
                     <x-form.input name="holiday_payout_days" type="number" step="0.5" label="Holiday days to pay out" :value="$typed['holiday_payout_days'] ?? 0" min="0" :hint="'Remaining: '.($preview['allowance']?->remaining_days ?? 0)" />
@@ -63,6 +66,43 @@
 
             @include('people.salaries.slip', ['lines' => $preview['lines'], 'totalIn' => $preview['total_in'], 'totalOut' => $preview['total_out'], 'net' => $preview['net'], 'netGbp' => $preview['net_gbp'], 'title' => 'Preview · '.$person->name])
         </form>
+
+        <x-card class="mt" title="Fines this month" id="slip-fines"
+            :subtitle="$preview['penalties']->isEmpty()
+                ? 'No fines for '.$person->name.' this month.'
+                : 'Fines: '.money($preview['fines_total'], 'PKR', 0).' · Relief: '.money($preview['fine_relief_total'], 'PKR', 0).' · Charged: '.money(\App\Support\Money::sub($preview['fines_total'], $preview['fine_relief_total']), 'PKR', 0).'. Give relief here; press Preview to update the slip.'"
+            :flush="$preview['penalties']->isNotEmpty()">
+            @if ($preview['penalties']->isNotEmpty())
+                <div class="table-scroll c-table-scroll">
+                    <table class="c-table">
+                        <thead><tr><th>Date</th><th>Rule / reason</th><th class="num">Fine</th><th class="num">Relief</th><th class="num">Charged</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+                        <tbody>
+                            @foreach ($preview['penalties'] as $penalty)
+                                <tr>
+                                    <td class="nowrap">{{ fmt_date($penalty->penalty_date) }}</td>
+                                    <td>{{ $penalty->rule?->name ?? '—' }}<small class="c-cell-note">{{ $penalty->reason }}</small></td>
+                                    <td class="num">{{ money($penalty->amount, $penalty->currency, 0) }}</td>
+                                    <td class="num">
+                                        @if ($penalty->hasRelief())
+                                            <span class="text-success">−{{ money($penalty->relief_amount, $penalty->currency, 0) }}</span><small class="c-cell-note" title="{{ $penalty->relief_reason }}">{{ str($penalty->relief_reason)->limit(40) }}</small>
+                                        @else
+                                            —
+                                        @endif
+                                    </td>
+                                    <td class="num"><strong>{{ money($penalty->netAmount(), $penalty->currency, 0) }}</strong></td>
+                                    <td><x-badge :status="$penalty->status->badge()">{{ $penalty->status->label() }}</x-badge></td>
+                                    <td>
+                                        @perm('restriction', 'update')
+                                            <a class="secondary-button btn-sm" href="{{ route('people.penalties.relief', ['id' => $penalty->id, 'back' => route('people.salaries.create', ['user' => $person->id, 'month' => $month]).'#slip-fines']) }}">{{ $penalty->hasRelief() ? 'Change relief' : 'Relief' }}</a>
+                                        @endperm
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </x-card>
     @endif
 @endsection
 

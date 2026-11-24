@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#e8f1fc">
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<title>@hasSection('title')@yield('title') | @endif{{ setting('company_name', 'YourFlights') }}</title>
+<title>@hasSection('title')@yield('title') | @endif{{ setting('company_name', 'Your Flight Hub Ltd') }}</title>
 <link rel="icon" type="image/svg+xml" href="{{ asset('assets/img/favicon.svg') }}">
 <script>document.documentElement.classList.add('js-anim');</script>
 <link rel="stylesheet" href="{{ asset_v('assets/template/assets/index-pOWtHxrr.css') }}">

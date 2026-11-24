@@ -86,7 +86,7 @@
                         <x-icon :name="$isNight ? 'moon' : 'sun'" @class(['greeting-icon', 'is-night' => $isNight]) data-anim="float" />
                         <div>
                             <strong>{{ $greeting }}, {{ \Illuminate\Support\Str::before($user->name, ' ') }}</strong>
-                            <span>{{ setting('company_name', 'YourFlights') }}, in motion.</span>
+                            <span>{{ setting('company_name', 'Your Flight Hub Ltd') }}, in motion.</span>
                         </div>
                     </div>
                     <div class="live-update">

@@ -18,6 +18,15 @@ test('without cloudinary settings the local private disk is used', function () {
     expect(app(DocumentStorage::class))->toBeInstanceOf(LocalDocumentStorage::class);
 })->group('DOC-01');
 
+test('the documents panel upload script runs as a script instead of showing as page text', function () {
+    $agent = actingAsRole('agent');
+    $booking = Booking::factory()->ownedBy($agent)->create();
+
+    $html = $this->get(route('sales.bookings.show', $booking->id))->assertOk()->getContent();
+
+    expect($html)->toMatch('/<script>\s*\/\* Upload zone:/');
+})->group('DOC-05');
+
 test('uploading stores files under random names in the booking folder', function () {
     $agent = actingAsRole('agent');
     $booking = Booking::factory()->ownedBy($agent)->create();

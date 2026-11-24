@@ -1,5 +1,5 @@
 /*
- * YourFlights animation layer.
+ * Your Flight Hub Ltd animation layer.
  *
  * Rules: only transform / opacity (plus SVG stroke-dashoffset and motion-path distance)
  * are animated. Looping scenes pause when off screen or when the tab is hidden

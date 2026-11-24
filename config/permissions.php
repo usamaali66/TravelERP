@@ -127,6 +127,8 @@ return [
         // Leave, penalties, payroll
         'people.leaves.decide' => ['leave', 'update'],
         'people.penalties.cancel' => ['restriction', 'update'],
+        'people.penalties.relief' => ['restriction', 'update'],
+        'people.penalties.relief.save' => ['restriction', 'update'],
         'people.salaries.preview' => ['salary', 'create'],
 
         // Exchange rates

@@ -12,6 +12,7 @@ use App\Models\Penalty;
 use App\Models\RestrictionRule;
 use App\Models\User;
 use App\Services\Documents\DocumentService;
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,10 +32,10 @@ class PenaltyController extends Controller
         $user = $this->user();
         $all = $user->scopeFor('restriction') === DataScope::All;
 
-        $rows = Penalty::query()->with(['user', 'rule', 'booking', 'salary'])
+        $rows = Penalty::query()->with(['user', 'rule', 'booking', 'salary', 'relievedBy'])
             ->when(! $all, fn (Builder $q) => $q->visibleTo($user))
             ->when(in_array($request->query('applies_to'), ['agent', 'company'], true), fn (Builder $q) => $q->where('applies_to', $request->query('applies_to')))
-            ->when(in_array($request->query('status'), ['active', 'cancelled'], true), fn (Builder $q) => $q->where('status', $request->query('status')))
+            ->when(in_array($request->query('status'), ['active', 'relieved', 'cancelled'], true), fn (Builder $q) => $q->where('status', $request->query('status')))
             ->when($request->filled('person'), fn (Builder $q) => $q->where('user_id', (int) $request->query('person')))
             ->orderByDesc('penalty_date')->orderByDesc('id')
             ->paginate($this->perPage($request));
@@ -98,6 +99,69 @@ class PenaltyController extends Controller
         $penalty->update(['status' => PenaltyStatus::Cancelled]);
 
         return back()->with('toast', ['type' => 'success', 'message' => 'Penalty cancelled']);
+    }
+
+    /**
+     * Relief form: the admin waives all or part of a fine (saved as relieved when fully waived).
+     */
+    public function relief(Request $request, int $id): View|RedirectResponse
+    {
+        $penalty = $this->find($id);
+        if ($blocked = $this->reliefBlocker($penalty)) {
+            return redirect()->route('people.penalties.index')->with('toast', ['type' => 'error', 'message' => $blocked]);
+        }
+
+        return view('people.penalties.relief', ['penalty' => $penalty->load(['user', 'rule', 'relievedBy']), 'back' => $this->safeBack($request)]);
+    }
+
+    public function saveRelief(Request $request, int $id): RedirectResponse
+    {
+        $penalty = $this->find($id);
+        if ($blocked = $this->reliefBlocker($penalty)) {
+            return back()->with('toast', ['type' => 'error', 'message' => $blocked]);
+        }
+
+        $data = $request->validate([
+            'relief_amount' => ['required', 'numeric', 'min:0', 'lte:'.$penalty->amount],
+            'relief_reason' => ['nullable', 'required_unless:relief_amount,0', 'string', 'max:500'],
+        ], [
+            'relief_amount.lte' => 'Relief cannot be more than the fine ('.money($penalty->amount, $penalty->currency, 0).').',
+            'relief_reason.required_unless' => 'Say why the relief is given.',
+        ]);
+
+        $amount = Money::round($data['relief_amount']);
+        $none = Money::isZero($amount);
+        $penalty->update([
+            'relief_amount' => $amount,
+            'relief_reason' => $none ? null : $data['relief_reason'],
+            'relieved_by' => $none ? null : $this->user()->id,
+            'relieved_at' => $none ? null : now(),
+            'status' => ! $none && Money::equals($amount, $penalty->amount) ? PenaltyStatus::Relieved : PenaltyStatus::Active,
+        ]);
+
+        $message = $none ? 'Relief removed' : (Money::equals($amount, $penalty->amount) ? 'Fine relieved in full' : 'Relief of '.money($amount, $penalty->currency, 0).' given');
+
+        return redirect()->to($this->safeBack($request))->with('toast', ['type' => 'success', 'message' => $message]);
+    }
+
+    private function reliefBlocker(Penalty $penalty): ?string
+    {
+        return match (true) {
+            $penalty->applies_to === PenaltyTarget::Company => 'Relief applies to agent fines, which are deducted from salary. A company penalty is a booking fee.',
+            $penalty->status === PenaltyStatus::Cancelled => 'A cancelled penalty cannot be relieved.',
+            $penalty->taken_in_salary_id !== null => 'This penalty is on a saved salary slip. Delete the slip first to change its relief.',
+            default => null,
+        };
+    }
+
+    /**
+     * Where to return after the relief form: a page of this portal (e.g. the salary slip being generated), else the fines list.
+     */
+    private function safeBack(Request $request): string
+    {
+        $back = (string) $request->input('back', '');
+
+        return str_starts_with($back, url('/').'/') ? $back : route('people.penalties.index');
     }
 
     public function delete(int $id): View

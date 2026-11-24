@@ -95,6 +95,7 @@
                 this.querySelector('[data-doc-preview-body]').replaceChildren();
             });
         </script>
+        <script>
             /* Upload zone: pulses on drag-over; a plane trails along the progress bar while the files upload. */
             document.querySelectorAll('[data-dropzone]').forEach(function (form) {
                 var zone = form.querySelector('.dropzone');

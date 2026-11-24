@@ -66,7 +66,7 @@
                 <x-form.money name="security_amount" label="Security amount" currency="PKR" :value="$user->security_amount ?? 0" hint="Monthly deposit withheld on each salary slip." />
                 <x-form.input name="holiday_days" type="number" label="Holiday days per year" :value="$user->holiday_days ?? 0" min="0" max="365" step="1" />
                 <x-form.date name="shift_start" type="time" label="Shift start" :value="$user->shift_start ?? '09:00'" :required="true" />
-                <x-form.date name="shift_end" type="time" label="Shift end" :value="$user->shift_end ?? '18:00'" :required="true" />
+                <x-form.date name="shift_end" type="time" label="Shift end" :value="$user->shift_end ?? '18:00'" :required="true" :hint="'Attendance time ('.\App\Support\Settings::attendanceTimezone().'). Earlier than the start = overnight shift.'" />
             </div>
         </x-card>
 

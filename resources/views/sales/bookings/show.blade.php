@@ -105,6 +105,27 @@
         @endperm
     </section>
 
+    {{-- The newest note, always visible under the booking (all notes are in the Notes tab). --}}
+    @php($latestNote = $booking->notes->first())
+    <section class="glass-card latest-note mt" data-anim="fade-up" data-anim-delay="2" id="latest-note" aria-label="Latest note">
+        <span class="latest-note-icon" aria-hidden="true"><x-icon name="note" /></span>
+        <div class="latest-note-body">
+            @if ($latestNote)
+                <div class="latest-note-head">
+                    <strong>Latest note</strong>
+                    <small>{{ $latestNote->author?->name ?? 'Unknown' }} · {{ fmt_datetime($latestNote->created_at) }}</small>
+                </div>
+                <p>{{ $latestNote->body }}</p>
+            @else
+                <div class="latest-note-head"><strong>Latest note</strong></div>
+                <p class="muted">No notes yet.</p>
+            @endif
+        </div>
+        <a class="secondary-button btn-sm" href="#tab-notes" data-open-tab="tab-notes">
+            {{ $latestNote ? 'All notes ('.$booking->notes->count().')' : 'Add a note' }}
+        </a>
+    </section>
+
     <x-card class="mt" data-tabs-scope>
         <x-tabs :tabs="[
             'tab-overview' => 'Overview',

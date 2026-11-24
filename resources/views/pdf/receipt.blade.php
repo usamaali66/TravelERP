@@ -16,7 +16,7 @@
     </style>
 </head>
 <body>
-    <div class="head"><h1>{{ setting('company_name', 'YourFlights') }} · Payment receipt</h1></div>
+    <div class="head"><h1>{{ setting('company_name', 'Your Flight Hub Ltd') }} · Payment receipt</h1></div>
     <div class="body">
         <p>Received from <strong>{{ $booking->customer_name }}</strong> for booking <strong>{{ $booking->invoice_no }}</strong> ({{ $booking->route() }}, departing {{ fmt_date($booking->departure_date) }}).</p>
         <table>
@@ -28,7 +28,7 @@
             <tr><td class="label">Sale price</td><td>{{ money($booking->sale_price) }}</td></tr>
             <tr class="total"><td class="label">Amount remaining</td><td>{{ money($booking->remaining) }}</td></tr>
         </table>
-        <p class="foot">{{ setting('company_name', 'YourFlights') }}@if (setting('company_email')) · {{ setting('company_email') }}@endif · Issued {{ fmt_datetime(now()) }}</p>
+        <p class="foot">{{ setting('company_name', 'Your Flight Hub Ltd') }}@if (setting('company_email')) · {{ setting('company_email') }}@endif · Issued {{ fmt_datetime(now()) }}</p>
     </div>
 </body>
 </html>

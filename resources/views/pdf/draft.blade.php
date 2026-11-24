@@ -14,7 +14,7 @@
     </style>
 </head>
 <body>
-    <div class="head"><h1>{{ setting('company_name', 'YourFlights') }} · {{ $draft->type->name }} {{ $draft->draft_no }}</h1></div>
+    <div class="head"><h1>{{ setting('company_name', 'Your Flight Hub Ltd') }} · {{ $draft->type->name }} {{ $draft->draft_no }}</h1></div>
     <div class="body">
         <p class="meta">Booking {{ $draft->booking->invoice_no }} · {{ $draft->booking->customer_name }} · {{ $draft->booking->route() }} · Status {{ $draft->status->label() }}</p>
         @include('sales.drafts.values', ['draft' => $draft])

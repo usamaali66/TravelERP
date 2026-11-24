@@ -7,5 +7,5 @@
     @if ($draft->notes)
         <p style="white-space:pre-line;">{{ $draft->notes }}</p>
     @endif
-    <p>Kind regards,<br>{{ setting('company_name', 'YourFlights') }}</p>
+    <p>Kind regards,<br>{{ setting('company_name', 'Your Flight Hub Ltd') }}</p>
 @endsection

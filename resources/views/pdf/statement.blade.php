@@ -16,7 +16,7 @@
     </style>
 </head>
 <body>
-    <div class="head"><h1>{{ setting('company_name', 'YourFlights') }} · Supplier statement · {{ $supplier->name }}</h1></div>
+    <div class="head"><h1>{{ setting('company_name', 'Your Flight Hub Ltd') }} · Supplier statement · {{ $supplier->name }}</h1></div>
     <div class="body">
         <p>{{ fmt_date($from) }} – {{ fmt_date($to) }} · amounts in GBP</p>
         <table>

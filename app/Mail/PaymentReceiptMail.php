@@ -22,7 +22,7 @@ class PaymentReceiptMail extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Payment received for '.$this->payment->booking->invoice_no.' · '.Settings::string('company_name', 'YourFlights'));
+        return new Envelope(subject: 'Payment received for '.$this->payment->booking->invoice_no.' · '.Settings::string('company_name', 'Your Flight Hub Ltd'));
     }
 
     public function content(): Content

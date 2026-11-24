@@ -4,7 +4,7 @@
 @section('content')
     <x-page-header title="Attendance" :crumbs="['Attendance' => null]" />
 
-    <div class="alert alert-info mb"><x-icon name="info" /><span>Attendance records itself: the first sign-in of the day is the check-in and sign-out is the check-out. Late = after shift start + {{ setting('late_grace_minutes', 0) }} minutes.</span></div>
+    <div class="alert alert-info mb"><x-icon name="info" /><span>Attendance records itself: the first sign-in of the day is the check-in and sign-out is the check-out. Late = after shift start + {{ setting('late_grace_minutes', 0) }} minutes. Times are in {{ \App\Support\Settings::attendanceTimezone() }}.</span></div>
 
     <x-card :flush="true" class="c-resource">
         <x-filters :search="false" :reset="route('people.attendance.index')">
@@ -28,9 +28,12 @@
                     $shiftStart = substr((string) $row->user?->shift_start, 0, 5) ?: '09:00';
                     $shiftEnd = substr((string) $row->user?->shift_end, 0, 5) ?: '18:00';
                     $toMinutes = fn ($t) => (int) substr($t, 0, 2) * 60 + (int) substr($t, 3, 2);
-                    $span = max(1, $toMinutes($shiftEnd) - $toMinutes($shiftStart));
-                    $left = max(0, min(100, ($toMinutes(substr($row->check_in, 0, 5)) - $toMinutes($shiftStart)) / $span * 100));
-                    $right = $row->check_out ? max(0, min(100, ($toMinutes(substr($row->check_out, 0, 5)) - $toMinutes($shiftStart)) / $span * 100)) : $left + 2;
+                    // Overnight shifts (end at or before start) run past midnight: times after midnight count from the next day.
+                    $overnight = $toMinutes($shiftEnd) <= $toMinutes($shiftStart);
+                    $onShift = fn ($t) => $overnight && $toMinutes($t) < $toMinutes($shiftStart) ? $toMinutes($t) + 1440 : $toMinutes($t);
+                    $span = max(1, $onShift($shiftEnd) - $toMinutes($shiftStart));
+                    $left = max(0, min(100, ($onShift(substr($row->check_in, 0, 5)) - $toMinutes($shiftStart)) / $span * 100));
+                    $right = $row->check_out ? max(0, min(100, ($onShift(substr($row->check_out, 0, 5)) - $toMinutes($shiftStart)) / $span * 100)) : $left + 2;
                 @endphp
                 <tr>
                     <td class="nowrap">{{ fmt_date($row->date) }}</td>

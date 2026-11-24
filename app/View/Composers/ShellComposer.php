@@ -36,7 +36,7 @@ class ShellComposer
             ] : [],
             'shellUnread' => $user->unreadNotifications()->count(),
             'shellNotifications' => $user->notifications()->limit(10)->get(),
-            'shellCompany' => Settings::string('company_name', 'YourFlights'),
+            'shellCompany' => Settings::string('company_name', 'Your Flight Hub Ltd'),
             'shellLogo' => Settings::string('company_logo'),
             'shellAnimOff' => ! Settings::bool('animations_enabled', true) || $user->reduce_motion,
         ]);

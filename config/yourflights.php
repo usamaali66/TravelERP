@@ -2,7 +2,7 @@
 
 /*
 |--------------------------------------------------------------------------
-| YourFlights ERP defaults
+| Your Flight Hub Ltd ERP defaults
 |--------------------------------------------------------------------------
 |
 | Non-secret defaults. The seeders copy these into the database (settings,
@@ -20,7 +20,7 @@ return [
     | Types: string, text, int, decimal, bool, time, image.
     */
     'settings' => [
-        'company_name' => ['YourFlights', 'string', 'Company', 'Company name'],
+        'company_name' => ['Your Flight Hub Ltd', 'string', 'Company', 'Company name'],
         'company_logo' => ['', 'image', 'Company', 'Company logo'],
         'company_email' => ['', 'string', 'Company', 'Company e-mail'],
         'timezone' => [env('APP_TIMEZONE', 'Asia/Karachi'), 'string', 'Company', 'Company time zone'],
@@ -39,7 +39,9 @@ return [
         'target_alert_percent' => ['80', 'int', 'Performance', 'Target alert (percent reached)'],
 
         'working_days_per_month' => ['26', 'int', 'Payroll', 'Working days per month'],
-        'lates_per_day' => ['3', 'int', 'Payroll', 'Late arrivals that cost one day'],
+        'late_fine_amount_pkr' => ['300', 'decimal', 'Payroll', 'Fine per late arrival (PKR, 0 = no late fines)'],
+        'lates_per_day' => ['3', 'int', 'Payroll', 'Late arrivals that cost one day (only when the late fine is 0)'],
+        'attendance_timezone' => [env('ATTENDANCE_TIMEZONE', 'Asia/Karachi'), 'string', 'Payroll', 'Attendance time zone (check-in, shifts, late and early)'],
         'late_grace_minutes' => ['0', 'int', 'Payroll', 'Grace minutes before a sign-in is late'],
         'leave_planned_days' => ['6', 'int', 'Payroll', 'Planned leave days per year'],
         'leave_emergency_days' => ['6', 'int', 'Payroll', 'Emergency leave days per year'],

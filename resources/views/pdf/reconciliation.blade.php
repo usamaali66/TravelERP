@@ -16,7 +16,7 @@
     </style>
 </head>
 <body>
-    <div class="head"><h1>{{ setting('company_name', 'YourFlights') }} · Reconciliation report · {{ fmt_date($from) }} – {{ fmt_date($to) }}</h1></div>
+    <div class="head"><h1>{{ setting('company_name', 'Your Flight Hub Ltd') }} · Reconciliation report · {{ fmt_date($from) }} – {{ fmt_date($to) }}</h1></div>
     <div class="body">
         <h3>Per payment method (GBP)</h3>
         <table><tr><th>Method</th><th class="num">Total</th><th class="num">Matched</th></tr>

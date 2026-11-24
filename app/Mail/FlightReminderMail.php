@@ -19,7 +19,7 @@ class FlightReminderMail extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Your flight '.$this->booking->route().' is in '.$this->daysBefore.' '.str('day')->plural($this->daysBefore).' · '.Settings::string('company_name', 'YourFlights'));
+        return new Envelope(subject: 'Your flight '.$this->booking->route().' is in '.$this->daysBefore.' '.str('day')->plural($this->daysBefore).' · '.Settings::string('company_name', 'Your Flight Hub Ltd'));
     }
 
     public function content(): Content

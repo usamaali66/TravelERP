@@ -301,6 +301,28 @@ test('anyone who can view a booking adds notes, shown with author and date on th
     expect($booking->notes()->count())->toBe(2);
 })->group('NOT-01', 'SEC-08');
 
+test('the latest note is shown under every booking, newest first, with author and date', function () {
+    $agent = actingAsRole('agent');
+    $booking = Booking::factory()->ownedBy($agent)->create();
+
+    $this->get(route('sales.bookings.show', $booking->id))->assertOk()
+        ->assertSee('id="latest-note"', false)->assertSee('No notes yet.')->assertSee('Add a note');
+    $this->get(route('sales.bookings.index'))->assertOk()->assertSee('No notes yet');
+
+    $this->travelTo(now()->subDay());
+    $booking->notes()->create(['body' => 'Older note about the baggage', 'user_id' => $agent->id]);
+    $this->travelBack();
+    $booking->notes()->create(['body' => 'Customer confirmed the new dates', 'user_id' => $agent->id]);
+
+    $response = $this->get(route('sales.bookings.show', $booking->id))->assertOk();
+    $latest = str($response->getContent())->betweenFirst('id="latest-note"', '</section>');
+
+    expect((string) $latest)->toContain('Customer confirmed the new dates')
+        ->toContain($agent->name)
+        ->toContain('All notes (2)')
+        ->not->toContain('Older note about the baggage');
+})->group('NOT-01');
+
 test('airline segments are shown on the detail page, copied by duplicate file and audited', function () {
     $agent = actingAsRole('agent');
     $booking = Booking::factory()->ownedBy($agent)->create(['airline_segments' => "EK 004 LHR-DXB 21:30\nEK 600 DXB-KHI 03:10"]);

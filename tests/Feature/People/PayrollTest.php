@@ -24,6 +24,8 @@ function slipFor($user, int $year = 2026, int $month = 3, array $typed = []): Sa
 }
 
 test('generating a slip through the screen applies the worked example inputs', function () {
+    // The worked example uses the classic rule (every 3 lates cost a day), which applies while the late fine is 0.
+    Settings::set('late_fine_amount_pkr', 0);
     $agent = userWithRole('agent', ['basic_salary' => 52000, 'security_amount' => 2000]);
     foreach (range(1, 6) as $day) {
         Attendance::query()->create(['user_id' => $agent->id, 'date' => "2026-03-0{$day}", 'check_in' => '09:20:00', 'is_late' => true]);

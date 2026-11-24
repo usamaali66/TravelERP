@@ -19,5 +19,5 @@
         </table>
         <p style="font-size:13px;color:#5b6b86;">Please use <strong>{{ $booking->invoice_no }}</strong> as the payment reference.</p>
     @endif
-    <p>Kind regards,<br>{{ setting('company_name', 'YourFlights') }}</p>
+    <p>Kind regards,<br>{{ setting('company_name', 'Your Flight Hub Ltd') }}</p>
 @endsection

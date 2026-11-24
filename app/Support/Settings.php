@@ -63,6 +63,17 @@ final class Settings
         return in_array($zone, timezone_identifiers_list(), true) ? $zone : 'Asia/Karachi';
     }
 
+    /**
+     * Time zone of attendance: check-in and check-out times, shift times, late and left early.
+     * It can differ from the company time zone (e.g. staff in Pakistan, company clock on UK time).
+     */
+    public static function attendanceTimezone(): string
+    {
+        $zone = self::string('attendance_timezone', 'Asia/Karachi');
+
+        return in_array($zone, timezone_identifiers_list(), true) ? $zone : 'Asia/Karachi';
+    }
+
     public static function set(string $key, mixed $value): void
     {
         $definition = config("yourflights.settings.{$key}", [null, 'string', 'General', $key]);

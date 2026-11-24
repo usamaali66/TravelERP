@@ -37,6 +37,8 @@ Route::post('leaves/{id}/decide', [LeaveController::class, 'decide'])->whereNumb
 Route::crud('restrictions', RestrictionRuleController::class);
 Route::crud('penalties', PenaltyController::class);
 Route::post('penalties/{id}/cancel', [PenaltyController::class, 'cancel'])->whereNumber('id')->name('penalties.cancel');
+Route::get('penalties/{id}/relief', [PenaltyController::class, 'relief'])->whereNumber('id')->name('penalties.relief');
+Route::put('penalties/{id}/relief', [PenaltyController::class, 'saveRelief'])->whereNumber('id')->name('penalties.relief.save');
 
 Route::crud('securities', SecurityDepositController::class, ['only' => ['index', 'edit', 'update']]);
 Route::crud('advances', AdvanceController::class);

@@ -12,7 +12,7 @@
                 @endif
             </span>
             <span>
-                <strong>{{ setting('company_name', 'YourFlights') }}</strong>
+                <strong>{{ setting('company_name', 'Your Flight Hub Ltd') }}</strong>
                 <small>Staff portal</small>
             </span>
         </div>

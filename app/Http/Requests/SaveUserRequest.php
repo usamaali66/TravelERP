@@ -60,7 +60,7 @@ class SaveUserRequest extends FormRequest
             'security_amount' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'holiday_days' => ['nullable', 'integer', 'min:0', 'max:365'],
             'shift_start' => ['required', 'date_format:H:i'],
-            'shift_end' => ['required', 'date_format:H:i', 'after:shift_start'],
+            'shift_end' => ['required', 'date_format:H:i', 'different:shift_start'],
 
             // Optimistic lock: the profile's updated_at when the form was opened.
             'version' => ['nullable', 'string'],
@@ -110,6 +110,6 @@ class SaveUserRequest extends FormRequest
      */
     public function messages(): array
     {
-        return ['shift_end.after' => 'The shift end must be after the shift start.'];
+        return ['shift_end.different' => 'The shift end must differ from the shift start. An end earlier than the start is an overnight shift.'];
     }
 }
