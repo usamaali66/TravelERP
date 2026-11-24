@@ -1,0 +1,614 @@
+{
+  "brand": "Your Flight Hub Ltd",
+  "tagline": "Run your whole travel agency from one smart portal.",
+  "contactLine": "",
+  "fps": 30,
+  "transitionFrames": 20,
+  "scenes": [
+    {
+      "id": "intro",
+      "type": "intro",
+      "duration": 6,
+      "headline": "Your Flight Hub Ltd",
+      "sub": "Run your whole travel agency from one smart portal.",
+      "voiceover": "Meet Your Flight Hub: your whole travel agency, run from one smart portal."
+    },
+    {
+      "id": "signin",
+      "step": "Secure access",
+      "duration": 7,
+      "card": "br",
+      "clips": [
+        {
+          "src": "clips/login.mp4",
+          "from": 2.6
+        }
+      ],
+      "headline": "Secure sign-in",
+      "sub": "Every person sees only what their role allows.",
+      "chips": [],
+      "voiceover": "Your team signs in securely, and everyone sees only what their role allows."
+    },
+    {
+      "id": "dashboard",
+      "step": "Dashboard",
+      "duration": 9,
+      "card": "bl",
+      "clips": [
+        {
+          "src": "clips/dashboard.mp4",
+          "from": 0.6
+        }
+      ],
+      "headline": "Your agency at a glance",
+      "sub": "Today's work, targets and alerts the moment you sign in.",
+      "chips": [
+        "Today's bookings",
+        "Targets",
+        "Alerts",
+        "Live clock"
+      ],
+      "zoom": [
+        {
+          "at": 1,
+          "hold": 2.6,
+          "x": 1250,
+          "y": 120,
+          "scale": 1.35
+        }
+      ],
+      "voiceover": "The dashboard shows today's bookings, your targets and every alert, with a live clock."
+    },
+    {
+      "id": "bookings",
+      "step": "Flight sales",
+      "duration": 12,
+      "card": "bl",
+      "clips": [
+        {
+          "src": "clips/booking-form.mp4",
+          "from": 3.4,
+          "duration": 7.4
+        },
+        {
+          "src": "clips/booking-detail.mp4",
+          "from": 1.4
+        }
+      ],
+      "headline": "Book in minutes. Profit shown instantly.",
+      "sub": "Passengers, fares, supplier cost and profit in one screen.",
+      "chips": [
+        "Every passenger",
+        "Fares, fees, taxes",
+        "Supplier cost in GBP, PKR or USD",
+        "Profit worked out for you"
+      ],
+      "zoom": [
+        {
+          "at": 1,
+          "hold": 2.2,
+          "x": 1880,
+          "y": 480,
+          "scale": 1.35
+        }
+      ],
+      "voiceover": "Create a booking with every passenger, fare and fee, and watch the profit work itself out."
+    },
+    {
+      "id": "stages",
+      "step": "Flight sales",
+      "duration": 12,
+      "card": "br",
+      "clips": [
+        {
+          "src": "clips/stages.mp4",
+          "from": 4.2,
+          "duration": 7
+        },
+        {
+          "src": "clips/stages.mp4",
+          "from": 13.8
+        }
+      ],
+      "headline": "From booking to cleared, step by step",
+      "sub": "Move files forward, duplicate them, and remember every customer.",
+      "chips": [
+        "3 clear stages",
+        "Duplicate a file in one click",
+        "Returning customers remembered",
+        "Unique invoice numbers, never reused"
+      ],
+      "voiceover": "Move each file from booking to issued to clear, duplicate a file in one click, and see every returning customer's history."
+    },
+    {
+      "id": "payments",
+      "step": "Flight sales",
+      "duration": 8,
+      "card": "tl",
+      "clips": [
+        {
+          "src": "clips/payments.mp4",
+          "from": 4.6
+        }
+      ],
+      "headline": "Know where every payment came from",
+      "sub": "Full or part payments, each with its source and receipt.",
+      "chips": [
+        "Full or partial",
+        "Payment source recorded",
+        "Automatic e-mail receipts",
+        "Payment requests"
+      ],
+      "voiceover": "Record full or part payments with their source, and receipts go out by e-mail automatically."
+    },
+    {
+      "id": "reminders",
+      "step": "Flight sales",
+      "duration": 8,
+      "card": "br",
+      "clips": [
+        {
+          "src": "clips/reminders.mp4",
+          "from": 2.4
+        }
+      ],
+      "headline": "Never miss a flight or a payment",
+      "sub": "Reminders and alerts arrive before anything slips.",
+      "chips": [
+        "Flights in 1 to 3 days",
+        "Overdue payment alerts",
+        "Agent reminders on Discord",
+        "Client reminders by e-mail"
+      ],
+      "voiceover": "Upcoming flights and overdue payments are flagged for you, with reminders to agents and clients."
+    },
+    {
+      "id": "inquiries",
+      "step": "Flight sales",
+      "duration": 10,
+      "card": "bl",
+      "clips": [
+        {
+          "src": "clips/inquiries.mp4",
+          "from": 0.8,
+          "duration": 5.5
+        },
+        {
+          "src": "clips/inquiries.mp4",
+          "from": 12.2
+        }
+      ],
+      "headline": "Turn inquiries into bookings",
+      "sub": "Assign every lead and follow up on time.",
+      "chips": [
+        {
+          "dot": "green",
+          "text": "Completed"
+        },
+        {
+          "dot": "amber",
+          "text": "Pending"
+        },
+        {
+          "dot": "red",
+          "text": "Overdue"
+        },
+        "Assign to your agents",
+        "Conversion tracking"
+      ],
+      "voiceover": "Website inquiries are assigned to agents, and colour-coded follow-ups keep every lead moving."
+    },
+    {
+      "id": "drafts",
+      "step": "Flight sales",
+      "duration": 6,
+      "card": "br",
+      "clips": [
+        {
+          "src": "clips/drafts.mp4",
+          "from": 3.5
+        }
+      ],
+      "headline": "Drafts in one place",
+      "sub": "Date changes and e-tickets, tracked by status.",
+      "chips": [
+        "Date change",
+        "E-ticket",
+        "Admin-defined types"
+      ],
+      "voiceover": "Date-change and e-ticket drafts live in one list, each with its status."
+    },
+    {
+      "id": "documents",
+      "step": "Flight sales",
+      "duration": 6,
+      "card": "tr",
+      "clips": [
+        {
+          "src": "clips/documents.mp4",
+          "from": 5.6
+        }
+      ],
+      "headline": "Every document, safely stored",
+      "sub": "Passports, visas, e-tickets and invoices per booking.",
+      "chips": [
+        "Private, secure storage",
+        "Files only through the portal",
+        "Passport views logged"
+      ],
+      "voiceover": "Passports, visas, e-tickets and invoices are stored privately with each booking."
+    },
+    {
+      "id": "performance",
+      "step": "Flight sales",
+      "duration": 12,
+      "card": "tr",
+      "clips": [
+        {
+          "src": "clips/performance.mp4",
+          "from": 4,
+          "duration": 8
+        },
+        {
+          "src": "clips/performance-agent.mp4",
+          "from": 1.4
+        }
+      ],
+      "headline": "Know who is performing",
+      "sub": "Bookings, conversion, sales and profit for every agent.",
+      "chips": [
+        "Conversion rates",
+        "Month, 6-month and yearly graphs",
+        "Agent targets",
+        "Agents see only their own numbers"
+      ],
+      "voiceover": "See who is performing, against their targets, by month, six months or year. Agents see only their own numbers."
+    },
+    {
+      "id": "roles",
+      "step": "People and payroll",
+      "duration": 12,
+      "card": "br",
+      "clips": [
+        {
+          "src": "clips/roles.mp4",
+          "from": 3,
+          "duration": 8
+        },
+        {
+          "src": "clips/users.mp4",
+          "from": 0.8
+        }
+      ],
+      "headline": "Full control over who can do what",
+      "sub": "Switch each permission on or off, per module and per role.",
+      "chips": [
+        "View · Create · Edit · Update · Delete",
+        "Own, team or all data",
+        "Every action checked"
+      ],
+      "voiceover": "Decide exactly who can view, create, edit or delete in every module, and whose data they see."
+    },
+    {
+      "id": "attendance",
+      "step": "People and payroll",
+      "duration": 8,
+      "card": "bl",
+      "clips": [
+        {
+          "src": "clips/attendance.mp4",
+          "from": 0.8,
+          "duration": 4
+        },
+        {
+          "src": "clips/attendance.mp4",
+          "from": 6.6
+        }
+      ],
+      "headline": "Attendance records itself",
+      "sub": "Signing in is checking in. Leave is counted for you.",
+      "chips": [
+        "Sign-in is check-in",
+        "Late and early flags",
+        "Leave balances",
+        "Planned days first"
+      ],
+      "voiceover": "Signing in is checking in. Late and early days are flagged, and leave balances count themselves."
+    },
+    {
+      "id": "penalties",
+      "step": "People and payroll",
+      "duration": 6,
+      "card": "br",
+      "clips": [
+        {
+          "src": "clips/penalties.mp4",
+          "from": 0.8,
+          "duration": 3.2
+        },
+        {
+          "src": "clips/penalties.mp4",
+          "from": 7.4
+        }
+      ],
+      "headline": "Fair, transparent penalties",
+      "sub": "Clear rules, recorded fines, no surprises.",
+      "chips": [
+        "Admin-defined rules",
+        "Agent and company penalties",
+        "Flows into salary"
+      ],
+      "voiceover": "Penalties follow clear rules and flow straight into the right salary slip."
+    },
+    {
+      "id": "salary",
+      "step": "People and payroll",
+      "duration": 12,
+      "card": "br",
+      "clips": [
+        {
+          "src": "clips/salary-slip.mp4",
+          "from": 0.6,
+          "duration": 6
+        },
+        {
+          "src": "clips/my-salary.mp4",
+          "from": 3
+        }
+      ],
+      "headline": "Payroll without the spreadsheet",
+      "sub": "Every slip built from profit, commission, fines and advances.",
+      "chips": [
+        "Total profit shown per agent",
+        "Commission set by admin",
+        "Profit bonus option",
+        "Fines, advances, deposits",
+        "Salary in PKR with GBP"
+      ],
+      "voiceover": "Salary slips bring together profit, commission, bonus, fines and advances, in rupees with pounds alongside."
+    },
+    {
+      "id": "currency",
+      "step": "Finance and control",
+      "duration": 6,
+      "card": "br",
+      "clips": [
+        {
+          "src": "clips/rates.mp4",
+          "from": 0.6,
+          "duration": 3.4
+        },
+        {
+          "src": "clips/currency-booking.mp4",
+          "from": 3
+        }
+      ],
+      "headline": "GBP, PKR and USD handled",
+      "sub": "Your own exchange rates, locked into each booking.",
+      "chips": [
+        "GBP base",
+        "Your own exchange rates",
+        "Old bookings never change"
+      ],
+      "voiceover": "Work in pounds, rupees and dollars with your own exchange rates. Old bookings never change."
+    },
+    {
+      "id": "ledger",
+      "step": "Finance and control",
+      "duration": 6,
+      "card": "br",
+      "clips": [
+        {
+          "src": "clips/ledger.mp4",
+          "from": 0.8,
+          "duration": 2.6
+        },
+        {
+          "src": "clips/ledger.mp4",
+          "from": 6.2
+        }
+      ],
+      "headline": "See what you owe every supplier",
+      "sub": "Balances and statements, always up to date.",
+      "chips": [
+        "Balance left per supplier",
+        "Statements",
+        "Print, PDF, Excel"
+      ],
+      "voiceover": "See the balance left for every supplier, with statements you can print or export."
+    },
+    {
+      "id": "reconciliation",
+      "step": "Finance and control",
+      "duration": 8,
+      "card": "br",
+      "clips": [
+        {
+          "src": "clips/recon.mp4",
+          "from": 0.8,
+          "duration": 3.5
+        },
+        {
+          "src": "clips/recon.mp4",
+          "from": 9
+        }
+      ],
+      "headline": "Match every payment to the bank",
+      "sub": "Suggestions do the searching. You confirm.",
+      "chips": [
+        "Import statements",
+        "Smart match suggestions",
+        "Unmatched items flagged"
+      ],
+      "voiceover": "Import your bank statement, confirm the suggested matches, and see anything unmatched at once."
+    },
+    {
+      "id": "audit",
+      "step": "Finance and control",
+      "duration": 6,
+      "card": "br",
+      "clips": [
+        {
+          "src": "clips/audit.mp4",
+          "from": 2
+        }
+      ],
+      "headline": "Every change recorded",
+      "sub": "A permanent history of who did what.",
+      "chips": [
+        "Who",
+        "What",
+        "When",
+        "IP address",
+        "Read-only forever"
+      ],
+      "voiceover": "Every change is recorded: who, what, when and from where, and it can never be edited."
+    },
+    {
+      "id": "settings",
+      "step": "Finance and control",
+      "duration": 8,
+      "card": "br",
+      "clips": [
+        {
+          "src": "clips/settings.mp4",
+          "from": 3,
+          "duration": 4.6
+        },
+        {
+          "src": "clips/settings.mp4",
+          "from": 9
+        }
+      ],
+      "headline": "Change the rules, not the code",
+      "sub": "Settings and dropdown lists you can edit yourself.",
+      "chips": [
+        "Reminder windows",
+        "Bonus rules",
+        "Working days",
+        "Editable dropdowns"
+      ],
+      "voiceover": "Change reminder windows, bonus rules, working days and dropdown lists yourself, without a developer."
+    },
+    {
+      "id": "montage",
+      "type": "montage",
+      "step": "Design",
+      "duration": 10,
+      "card": "center",
+      "clips": [
+        {
+          "src": "clips/login.mp4",
+          "from": 5.6,
+          "duration": 2
+        },
+        {
+          "src": "clips/dashboard.mp4",
+          "from": 0.6,
+          "duration": 2
+        },
+        {
+          "src": "clips/payments.mp4",
+          "from": 5,
+          "duration": 1.6
+        },
+        {
+          "src": "clips/performance.mp4",
+          "from": 2.4,
+          "duration": 1.6
+        },
+        {
+          "src": "clips/empty.mp4",
+          "from": 0.6,
+          "duration": 1.4
+        },
+        {
+          "src": "clips/notfound.mp4",
+          "from": 0.6
+        }
+      ],
+      "headline": "Beautiful. Fast. Alive.",
+      "sub": "",
+      "chips": [],
+      "voiceover": "And it's a pleasure to use: beautiful, fast and alive."
+    },
+    {
+      "id": "outro",
+      "type": "outro",
+      "duration": 10,
+      "headline": "Your Flight Hub Ltd",
+      "sub": "Run your whole travel agency from one smart portal.",
+      "voiceover": "Your Flight Hub. Run your whole travel agency from one smart portal."
+    }
+  ],
+  "cuts": {
+    "highlights": [
+      {
+        "id": "intro",
+        "duration": 3.5
+      },
+      {
+        "id": "dashboard",
+        "duration": 6
+      },
+      {
+        "id": "bookings",
+        "duration": 7
+      },
+      {
+        "id": "payments",
+        "duration": 5.5
+      },
+      {
+        "id": "performance",
+        "duration": 6
+      },
+      {
+        "id": "roles",
+        "duration": 5.5
+      },
+      {
+        "id": "salary",
+        "duration": 6
+      },
+      {
+        "id": "outro",
+        "duration": 5.5
+      }
+    ],
+    "vertical": [
+      {
+        "id": "intro",
+        "duration": 3
+      },
+      {
+        "id": "dashboard",
+        "duration": 4.5,
+        "focus": {
+          "x": 1150,
+          "y": 470
+        }
+      },
+      {
+        "id": "bookings",
+        "duration": 4.5,
+        "focus": {
+          "x": 1500,
+          "y": 420
+        }
+      },
+      {
+        "id": "performance",
+        "duration": 4.5,
+        "focus": {
+          "x": 1100,
+          "y": 450
+        }
+      },
+      {
+        "id": "outro",
+        "duration": 3.5
+      }
+    ]
+  }
+}

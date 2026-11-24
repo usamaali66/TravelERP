@@ -1,0 +1,131 @@
+1
+00:00:00,300 --> 00:00:05,633
+Meet Your Flight Hub: your whole travel agency, run from one smart portal.
+
+2
+00:00:06,300 --> 00:00:12,633
+Your team signs in securely, and everyone sees only what their role allows.
+
+3
+00:00:13,300 --> 00:00:21,633
+The dashboard shows today's bookings, your targets and every alert, with a live clock.
+
+4
+00:00:22,300 --> 00:00:33,633
+Create a booking with every passenger, fare and fee, and watch the profit work itself out.
+
+5
+00:00:34,300 --> 00:00:39,933
+Move each file from booking to issued to clear, duplicate a
+
+6
+00:00:40,000 --> 00:00:45,633
+file in one click, and see every returning customer's history.
+
+7
+00:00:46,300 --> 00:00:49,933
+Record full or part payments with their source,
+
+8
+00:00:50,000 --> 00:00:53,633
+and receipts go out by e-mail automatically.
+
+9
+00:00:54,300 --> 00:00:57,933
+Upcoming flights and overdue payments are flagged for
+
+10
+00:00:58,000 --> 00:01:01,633
+you, with reminders to agents and clients.
+
+11
+00:01:02,300 --> 00:01:06,933
+Website inquiries are assigned to agents, and
+
+12
+00:01:07,000 --> 00:01:11,633
+colour-coded follow-ups keep every lead moving.
+
+13
+00:01:12,300 --> 00:01:17,633
+Date-change and e-ticket drafts live in one list, each with its status.
+
+14
+00:01:18,300 --> 00:01:23,633
+Passports, visas, e-tickets and invoices are stored privately with each booking.
+
+15
+00:01:24,300 --> 00:01:29,933
+See who is performing, against their targets, by month, six
+
+16
+00:01:30,000 --> 00:01:35,633
+months or year. Agents see only their own numbers.
+
+17
+00:01:36,300 --> 00:01:41,933
+Decide exactly who can view, create, edit or delete
+
+18
+00:01:42,000 --> 00:01:47,633
+in every module, and whose data they see.
+
+19
+00:01:48,300 --> 00:01:51,933
+Signing in is checking in. Late and early
+
+20
+00:01:52,000 --> 00:01:55,633
+days are flagged, and leave balances count themselves.
+
+21
+00:01:56,300 --> 00:02:01,633
+Penalties follow clear rules and flow straight into the right salary slip.
+
+22
+00:02:02,300 --> 00:02:07,933
+Salary slips bring together profit, commission, bonus, fines
+
+23
+00:02:08,000 --> 00:02:13,633
+and advances, in rupees with pounds alongside.
+
+24
+00:02:14,300 --> 00:02:16,933
+Work in pounds, rupees and dollars with your
+
+25
+00:02:17,000 --> 00:02:19,633
+own exchange rates. Old bookings never change.
+
+26
+00:02:20,300 --> 00:02:25,633
+See the balance left for every supplier, with statements you can print or export.
+
+27
+00:02:26,300 --> 00:02:29,933
+Import your bank statement, confirm the suggested
+
+28
+00:02:30,000 --> 00:02:33,633
+matches, and see anything unmatched at once.
+
+29
+00:02:34,300 --> 00:02:39,633
+Every change is recorded: who, what, when and from where, and it can never be edited.
+
+30
+00:02:40,300 --> 00:02:43,933
+Change reminder windows, bonus rules, working days
+
+31
+00:02:44,000 --> 00:02:47,633
+and dropdown lists yourself, without a developer.
+
+32
+00:02:48,300 --> 00:02:57,633
+And it's a pleasure to use: beautiful, fast and alive.
+
+33
+00:02:58,300 --> 00:03:07,633
+Your Flight Hub. Run your whole travel agency from one smart portal.

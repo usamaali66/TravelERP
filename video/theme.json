@@ -1,0 +1,28 @@
+{
+  "colors": {
+    "blue": "#2f6fed",
+    "blueDeep": "#2559c9",
+    "sky": "#5ab4ff",
+    "ink": "#0f1f3d",
+    "inkSoft": "#4a5b7a",
+    "bgTop": "#e8f1fc",
+    "bgBottom": "#f7fbff",
+    "white": "#ffffff",
+    "green": "#16a34a",
+    "amber": "#f59e0b",
+    "red": "#e5484d"
+  },
+  "font": {
+    "family": "Manrope",
+    "file": "fonts/Manrope.woff2"
+  },
+  "logo": "brand/mark.svg",
+  "frameUrl": "Your Flight Hub Ltd · staff portal",
+  "sizes": {
+    "headline": 60,
+    "sub": 32,
+    "chip": 26,
+    "step": 22,
+    "margin": 96
+  }
+}

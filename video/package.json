@@ -1,0 +1,32 @@
+{
+  "name": "yourflights-promo-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "app:serve": "node tools/app.mjs serve",
+    "db:reset": "node tools/reset-db.mjs",
+    "record": "node record/scenes.mjs",
+    "check": "node tools/check-clips.mjs",
+    "captions": "node tools/captions.mjs",
+    "studio": "npm run check && remotion studio src/index.jsx",
+    "render": "npm run check && npm run captions && remotion render src/index.jsx Main out/.raw-YourFlightHub_Promo_Main.mp4 --codec=h264 --crf=16 --muted --concurrency=50% && node tools/finalize.mjs out/.raw-YourFlightHub_Promo_Main.mp4 out/YourFlightHub_Promo_Main.mp4",
+    "render:highlights": "npm run check && remotion render src/index.jsx Highlights out/.raw-YourFlightHub_Promo_45s.mp4 --codec=h264 --crf=16 --muted --concurrency=50% && node tools/finalize.mjs out/.raw-YourFlightHub_Promo_45s.mp4 out/YourFlightHub_Promo_45s.mp4",
+    "render:vertical": "npm run check && remotion render src/index.jsx Vertical out/.raw-YourFlightHub_Promo_Vertical.mp4 --codec=h264 --crf=16 --muted --concurrency=50% && node tools/finalize.mjs out/.raw-YourFlightHub_Promo_Vertical.mp4 out/YourFlightHub_Promo_Vertical.mp4",
+    "render:poster": "npm run check && remotion still src/index.jsx Poster out/poster.png",
+    "render:all": "npm run render && npm run render:highlights && npm run render:vertical && npm run render:poster",
+    "qa": "node tools/qa.mjs out/YourFlightHub_Promo_Main.mp4 main"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.1.1",
+    "@fontsource/poppins": "^5.1.1",
+    "@remotion/bundler": "^4.0.242",
+    "@remotion/cli": "^4.0.242",
+    "@remotion/renderer": "^4.0.242",
+    "ffmpeg-static": "^5.2.0",
+    "ffprobe-static": "^3.1.0",
+    "playwright": "^1.49.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.242"
+  }
+}
