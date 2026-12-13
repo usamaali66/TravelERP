@@ -12,6 +12,7 @@ use App\Traits\VisibleToUser;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -168,6 +169,12 @@ class Booking extends BaseModel
             && Money::isPositive($this->remaining)
             && $this->due_date !== null
             && $this->due_date->toDateString() <= Carbon::today(Settings::timezone())->toDateString();
+    }
+
+    /** @return BelongsToMany<SupplierPayment, $this> */
+    public function supplierPayments(): BelongsToMany
+    {
+        return $this->belongsToMany(SupplierPayment::class, 'supplier_payment_booking');
     }
 
     public function route(): string

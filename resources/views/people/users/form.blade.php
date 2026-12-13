@@ -40,7 +40,7 @@
             <div class="c-form-grid">
                 <x-form.select name="department_id" label="Department" :options="$departments" :value="$user->department_id" placeholder="No department" />
                 <x-form.select name="designation_id" label="Designation" :options="$designations" :value="$user->designation_id" placeholder="No designation" />
-                <x-form.select name="reports_to_id" label="Reports to" :options="$managers" :value="$user->reports_to_id" placeholder="Nobody" hint="The Team Leader or Team Manager this person reports to. It decides who sees their records." />
+                <x-form.select name="reports_to_id" label="Manager" :options="$managers" :value="$user->reports_to_id" placeholder="No manager" hint="Puts this person in a Team Manager's (or Team Leader's) team. The manager sees their bookings, inquiries, salary, leaves and fines, and can add their fines, leaves and targets." />
                 <x-form.date name="joining_date" label="Joining date" :value="$user->joining_date" />
                 <x-form.input name="vehicle" label="Vehicle" :value="$user->vehicle" maxlength="120" />
                 <x-form.input name="discord_user" label="Discord user" :value="$user->discord_user" hint="Name or ID, used for flight reminders." maxlength="120" />
@@ -50,6 +50,7 @@
 
         <x-card title="Personal">
             <div class="c-form-grid">
+                <x-form.input name="legal_name" label="Original name" :value="$user->legal_name" maxlength="150" hint="Printed on the salary slip. Leave empty if it is the same as the name above." />
                 <x-form.input name="id_number" label="ID number" :value="$user->id_number" maxlength="60" />
                 <x-form.input name="phone" label="Phone" :value="$user->phone" maxlength="40" />
                 <x-form.input name="address_current" label="Current address" :value="$user->address_current" :full="true" />

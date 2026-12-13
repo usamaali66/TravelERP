@@ -7,7 +7,7 @@
 
     <div class="grid-side">
         <x-card subtitle="Record money that has already arrived. The customer gets an e-mail receipt automatically.">
-            <form method="POST" action="{{ $payment->exists ? route('sales.payments.update', $payment->id) : route('sales.payments.store', $booking->id) }}" class="c-form" id="payment-form" data-method-source='@json($methodSource)'>
+            <form method="POST" action="{{ $payment->exists ? route('sales.payments.update', $payment->id) : route('sales.payments.store', $booking->id) }}" class="c-form" id="payment-form" enctype="multipart/form-data" data-method-source='@json($methodSource)'>
                 @csrf
                 @if ($payment->exists)
                     @method('PUT')
@@ -20,6 +20,9 @@
                     <x-form.select name="source" label="Source" :options="$sources" :value="$payment->source" :required="true" data-source hint="Where the money came from." />
                     <x-form.input name="reference" label="Reference" :value="$payment->reference" hint="Teya / PayPal transaction id" maxlength="120" />
                     <x-form.textarea name="note" label="Note" :value="$payment->note" :rows="2" />
+                    @php($receipt = $payment->exists ? $payment->documents()->where('category', 'payment_receipt')->latest('id')->first() : null)
+                    <x-form.file name="receipt_file" label="Payment receipt" :accept="collect(\App\Services\Documents\DocumentService::RECEIPT_TYPES)->map(fn ($type) => '.'.$type)->implode(',')"
+                        :hint="($receipt ? 'Current: '.$receipt->original_name.'. A new file replaces it. ' : '').'PDF, Word (DOC, DOCX) or any image (JPG, PNG, WEBP, GIF, HEIC …) · up to '.setting('upload_max_mb', 10).' MB'" />
                 </div>
                 <div class="c-form-footer">
                     <span><b class="required-star">*</b> Required</span>

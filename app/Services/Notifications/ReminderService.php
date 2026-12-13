@@ -3,6 +3,8 @@
 namespace App\Services\Notifications;
 
 use App\Enums\BookingStage;
+use App\Enums\DiscordChannel;
+use App\Mail\AgentFlightReminderMail;
 use App\Mail\FlightReminderMail;
 use App\Models\Booking;
 use App\Models\FollowUp;
@@ -12,6 +14,7 @@ use App\Notifications\PortalNotification;
 use App\Support\Money;
 use App\Support\Settings;
 use Illuminate\Database\QueryException;
+use Illuminate\Mail\Mailable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -25,7 +28,7 @@ class ReminderService
 
     /**
      * Flight reminders for bookings in the window, on the days in reminder_send_days:
-     * a Discord message to the agent and an e-mail to the client. Logged per channel and day.
+     * a Discord message and an e-mail to the agent, and an e-mail to the client. Logged per channel and day.
      *
      * @return array{sent: int, skipped: int, failed: int}
      */
@@ -43,7 +46,7 @@ class ReminderService
                 ->get();
 
             foreach ($bookings as $booking) {
-                foreach ([ReminderLog::CHANNEL_DISCORD, ReminderLog::CHANNEL_EMAIL] as $channel) {
+                foreach (ReminderLog::CHANNELS as $channel) {
                     $status = $this->remind($booking, $channel, $daysBefore);
                     if ($status !== null) {
                         $result[$status]++;
@@ -72,9 +75,11 @@ class ReminderService
             return null;
         }
 
-        [$status, $error] = $channel === ReminderLog::CHANNEL_DISCORD
-            ? $this->discordReminder($booking, $daysBefore)
-            : $this->emailReminder($booking, $daysBefore);
+        [$status, $error] = match ($channel) {
+            ReminderLog::CHANNEL_DISCORD => $this->discordReminder($booking, $daysBefore),
+            ReminderLog::CHANNEL_AGENT_EMAIL => $this->agentEmailReminder($booking, $daysBefore),
+            default => $this->emailReminder($booking, $daysBefore),
+        };
 
         $log->update(['status' => $status, 'sent_at' => $status === ReminderLog::STATUS_SENT ? now() : null, 'error' => $error]);
 
@@ -97,13 +102,13 @@ class ReminderService
             ['booking_id' => $booking->id],
         ));
 
-        if (! $this->discord->isConfigured()) {
-            $this->discord->send($this->flightLine($booking, $daysBefore, $agent));
+        if (! $this->discord->isConfigured(DiscordChannel::FlightReminders)) {
+            $this->discord->send($this->flightLine($booking, $daysBefore, $agent), DiscordChannel::FlightReminders);
 
             return [ReminderLog::STATUS_SKIPPED, 'Discord webhook not configured'];
         }
 
-        return $this->discord->send($this->flightLine($booking, $daysBefore, $agent))
+        return $this->discord->send($this->flightLine($booking, $daysBefore, $agent), DiscordChannel::FlightReminders)
             ? [ReminderLog::STATUS_SENT, null]
             : [ReminderLog::STATUS_FAILED, 'Discord did not accept the message'];
     }
@@ -117,8 +122,30 @@ class ReminderService
             return [ReminderLog::STATUS_SKIPPED, 'No customer e-mail'];
         }
 
+        return $this->queueMail($booking->email, new FlightReminderMail($booking, $daysBefore));
+    }
+
+    /**
+     * @return array{0: string, 1: ?string}
+     */
+    private function agentEmailReminder(Booking $booking, int $daysBefore): array
+    {
+        $agent = $booking->creator;
+
+        if ($agent === null || $agent->trashed() || ! $agent->is_active) {
+            return [ReminderLog::STATUS_SKIPPED, 'The file has no active agent'];
+        }
+
+        return $this->queueMail($agent->email, new AgentFlightReminderMail($booking, $daysBefore));
+    }
+
+    /**
+     * @return array{0: string, 1: ?string}
+     */
+    private function queueMail(string $address, Mailable $mail): array
+    {
         try {
-            Mail::to($booking->email)->queue(new FlightReminderMail($booking, $daysBefore));
+            Mail::to($address)->queue($mail);
 
             return [ReminderLog::STATUS_SENT, null];
         } catch (Throwable $e) {
@@ -129,17 +156,29 @@ class ReminderService
     }
 
     /**
-     * Daily digest to the company Discord channel. Sent once per day.
+     * Daily sales report to the #daily-sales-report channel: yesterday's files per agent,
+     * then the reminders (flights, overdue payments, missed follow-ups). Sent once per day.
      */
     public function dailyDigest(?Carbon $today = null): string
     {
         $today = ($today ?? Carbon::today(Settings::timezone()))->copy();
+        $yesterday = $today->copy()->subDay()->startOfDay();
 
+        $sales = Booking::query()
+            ->whereBetween('created_at', [$yesterday->copy()->utc(), $yesterday->copy()->endOfDay()->utc()])
+            ->with('creator')
+            ->get()
+            ->groupBy('created_by');
         $flights = Booking::query()->inReminderWindow()->with('creator')->orderBy('departure_date')->get();
         $overdue = Booking::query()->overdue()->with('creator')->orderBy('due_date')->get();
         $red = FollowUp::query()->withStatus('red')->with('assignee')->get();
 
-        $lines = ['**'.Settings::string('company_name', 'Your Flight Hub Ltd').' · daily reminder · '.$today->format('d M Y').'**'];
+        $lines = ['**'.Settings::string('company_name', 'Your Flight Hub Ltd').' · daily sales report · '.$today->format('d M Y').'**'];
+        $lines[] = '';
+        $lines[] = '📊 Files booked on '.$yesterday->format('d M').': '.$sales->flatten()->count().' · sales '.Money::format($sales->flatten()->sum('sale_price'));
+        foreach ($sales->sortByDesc(fn ($files) => $files->sum('sale_price'))->take(20) as $files) {
+            $lines[] = '• '.($files->first()->creator->name ?? 'Unknown').': '.$files->count().' '.str('file')->plural($files->count()).' · '.Money::format($files->sum('sale_price'));
+        }
         $lines[] = '';
         $lines[] = '✈️ Flights in the next '.Settings::int('reminder_min_days', 1).'–'.Settings::int('reminder_max_days', 3).' days: '.$flights->count();
         foreach ($flights->take(15) as $booking) {
@@ -153,13 +192,13 @@ class ReminderService
 
         $message = implode("\n", $lines);
 
-        if (! $this->discord->isConfigured()) {
-            $this->discord->send($message);
+        if (! $this->discord->isConfigured(DiscordChannel::DailySalesReport)) {
+            $this->discord->send($message, DiscordChannel::DailySalesReport);
 
             return 'skipped';
         }
 
-        return $this->discord->send($message) ? 'sent' : 'failed';
+        return $this->discord->send($message, DiscordChannel::DailySalesReport) ? 'sent' : 'failed';
     }
 
     /**
@@ -199,9 +238,7 @@ class ReminderService
 
     private function flightLine(Booking $booking, int $daysBefore, ?User $agent): string
     {
-        $mention = $agent?->discord_user ? (ctype_digit((string) $agent->discord_user) ? '<@'.$agent->discord_user.'>' : '@'.$agent->discord_user) : ($agent->name ?? 'Agent');
-
-        return $mention.' ✈️ '.$booking->invoice_no.' · '.$booking->customer_name.' · '.$booking->route()
+        return ($agent?->discordMention() ?? 'Agent').' ✈️ '.$booking->invoice_no.' · '.$booking->customer_name.' · '.$booking->route()
             .' departs in '.$daysBefore.' '.str('day')->plural($daysBefore).' ('.$booking->departure_date->format('d M Y').'). PNR '.$booking->pnr.'.';
     }
 }

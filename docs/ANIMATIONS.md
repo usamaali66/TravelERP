@@ -58,9 +58,9 @@ Each row is checked by `tests/Feature/Theme/AnimationCatalogueTest.php`: the scr
 | ANI-07 | Every page | Toasts | Slide in from the top right; success draws a check; errors shake once; the paper plane flies off on dismiss | `app.js` `toast()`, `animations.css` (`.toast`) |
 | ANI-08 | Every page | Dialogs, menus, tabs, tooltips | Dialogs scale in over a fading backdrop; menus fade and slide 6 px; tabs have a sliding underline; tooltips fade | `animations.css`, `components/modal.blade.php`, `components/tabs.blade.php` |
 | ANI-09 | Every form | Fields and submit | Focus ring expands; validation shakes the field and slides the message in; submit turns into a plane loader; selects and date pickers open with a soft zoom | `animations.css` (`.c-field`), `components/button.blade.php`, `components/anim/plane-loader.blade.php` |
-| ANI-10 | Every table | Rows, sort, badges, loading | Rows stagger in; hover highlight; sort arrows rotate; status badges cross-fade on change; pagination slides; skeleton shimmer while the bell loads | `components/table.blade.php`, `animations.css`, `app.js` (`loadFeed`, inline stage move) |
+| ANI-10 | Every table | Rows, sort, badges, loading | Rows stagger in; hover highlight; sort arrows rotate; status badges cross-fade on change; pagination slides; skeleton shimmer while the bell loads | `components/table.blade.php`, `animations.css`, `app.js` (`loadFeed`) |
 | ANI-11 | Dashboard and long pages | Cards below the fold, hero clouds | Scroll reveal; subtle parallax on the hero clouds | `animations.js` (`prepare`, `parallax`), `components/scenes/hero.blade.php` |
-| ANI-12 | Confirm-delete pages | Warning icon, Delete button | Icon shakes once; Delete needs a short press-and-hold fill (keyboard works at once) | `components/confirm-delete.blade.php`, `app.js` (hold button) |
+| ANI-12 | Confirm-delete pages | Warning icon, Delete button | Icon shakes once; Delete is a normal button (one click) | `components/confirm-delete.blade.php` |
 | ANI-13 | Error pages, empty states | Travel scenes | 404 lost plane, 403 swinging "No boarding" gate, 500 turbulence, 419 fluttering ticket, 503 runway cone with flashing light; empty states show a paper plane circling a cloud | `components/scenes/error.blade.php`, `components/scenes/empty.blade.php`, `errors/layout.blade.php`, `components/empty-state.blade.php` |
 
 ### Login and dashboard
@@ -80,10 +80,10 @@ Each row is checked by `tests/Feature/Theme/AnimationCatalogueTest.php`: the scr
 
 | ID | Screen | Element | Animation | File / component |
 |---|---|---|---|---|
-| ANI-22 | Booking detail and list | Stage pipeline | Flight path with three gates; moving a stage flies the plane to the next gate; on the list the badge cross-fades and the row sweeps blue | `sales/bookings/show.blade.php` (`gate-plane`), `sales/bookings/index.blade.php` (`data-stage-inline`), `app.js` |
+| ANI-22 | Booking detail and list | Stage pipeline | Flight path with three gates; moving a stage flies the plane to the next gate | `sales/bookings/show.blade.php` (`gate-plane`), `app.js` |
 | ANI-23 | New / edit booking | Form | Passenger blocks slide in and out; money box numbers tick like an odometer; the From → To line draws itself with a plane; return leg and due date expand in | `public/assets/app/booking-form.js` |
 | ANI-24 | After save | Boarding-pass card | Invoice number stamps in; the "New Booking Added!" toast's paper plane flies off | `sales/bookings/show.blade.php` (`stamp-in`), `app.js` `toast()` |
-| ANI-25 | Booking list and detail | Duplicate file | A ghost copy slides out of the card before Edit opens | `sales/bookings/index.blade.php`, `sales/bookings/show.blade.php` (`YF.anim.ghost`) |
+| ANI-25 | Booking detail and edit | Duplicate file | A ghost copy slides out of the card before Edit opens | `sales/bookings/actions.blade.php` (`YF.anim.ghost`) |
 | ANI-26 | Booking detail | Boarding pass, tabs | Perforated boarding-pass look with a route line and plane; tabs slide | `sales/bookings/show.blade.php`, `components/tabs.blade.php` |
 | ANI-27 | Booking detail | Payments tab | New payment row drops in; received and remaining tick; paid-share bar fills; the final payment sends a confetti of paper planes | `sales/bookings/show.blade.php` (`paid-share`, `YF.anim.confetti`) |
 | ANI-28 | Inquiries, follow-up | List, assignee, tags | New inquiries slide in; the assignee's avatar glides in after assigning; green settles with a check, yellow pulses, red pulses faster and shakes once; completing a call sweeps the row green | `sales/inquiries/index.blade.php`, `sales/inquiries/show.blade.php` (`avatar-glide`), `sales/followups/table.blade.php`, `partials/followup-tags.blade.php` |

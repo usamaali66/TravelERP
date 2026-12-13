@@ -49,4 +49,5 @@ Route::get('salaries/{id}/print', [SalaryController::class, 'print'])->whereNumb
 
 Route::get('my-salary', [MySalaryController::class, 'index'])->name('my-salary.index');
 Route::get('my-salary/{id}', [MySalaryController::class, 'show'])->whereNumber('id')->name('my-salary.show');
+Route::get('my-salary/{id}/print', [MySalaryController::class, 'print'])->whereNumber('id')->name('my-salary.print');
 Route::get('team-salary', [TeamSalaryController::class, 'index'])->name('team-salary.index');

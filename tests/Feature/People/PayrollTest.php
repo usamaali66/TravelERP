@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\AdvanceStatus;
+use App\Enums\BookingStage;
 use App\Models\Advance;
 use App\Models\Attendance;
 use App\Models\Booking;
@@ -89,8 +90,9 @@ test('only one open advance per person', function () {
 
 test('the profit bonus is offered when the month profit reaches the threshold', function () {
     $agent = userWithRole('agent', ['basic_salary' => 40000, 'security_amount' => 0]);
-    $booking = Booking::factory()->ownedBy($agent)->create(['profit' => '520.00']);
-    $booking->forceFill(['created_at' => '2026-03-10 10:00:00'])->saveQuietly();
+    // Opened in February, issued in March: it counts for March.
+    Booking::factory()->ownedBy($agent)->stage(BookingStage::Issued)->create(['profit' => '520.00', 'issued_at' => '2026-03-10 10:00:00'])
+        ->forceFill(['created_at' => '2026-02-10 10:00:00'])->saveQuietly();
 
     $preview = app(PayrollService::class)->preview($agent, 2026, 3, ['add_profit_bonus' => true]);
     expect($preview['profit'])->toBe('520.00')->and($preview['bonus_reached'])->toBeTrue()->and($preview['total_in'])->toBe('50000.00');
@@ -178,12 +180,42 @@ test('my salary shows only the user\'s own months and live profit', function () 
     $agent = actingAsRole('agent', ['basic_salary' => 45000]);
     $other = userWithRole('agent');
     $otherSlip = slipFor($other, 2026, 1);
-    Booking::factory()->ownedBy($agent)->create(['profit' => '210.00']);
+    $booking = Booking::factory()->ownedBy($agent)->create(['profit' => '210.00']);
+
+    $this->get(route('people.my-salary.index'))->assertOk()->assertDontSee('GBP 210.00');
+    $this->post(route('sales.bookings.stage', $booking->id), ['stage' => 'issued'])->assertSessionHasNoErrors();
 
     $this->get(route('people.my-salary.index'))->assertOk()->assertSee('GBP 210.00')->assertSee('PKR 45,000')->assertSee('Slip not generated yet');
     $this->assertDenied($this->get(route('people.my-salary.show', $otherSlip->id)));
     $this->assertDenied($this->get(route('people.salaries.index')));
 })->group('MYS-01', 'MYS-04', 'MYS-05', 'SEC-08');
+
+test('a fine comes off my salary straight away and relief is added back', function () {
+    $agent = actingAsRole('agent', ['basic_salary' => 45000, 'security_amount' => 0]);
+    $page = fn () => $this->get(route('people.my-salary.index'))->assertOk();
+    $page()->assertSee('No fines this month.');
+
+    $fine = Penalty::query()->create(['applies_to' => 'agent', 'user_id' => $agent->id, 'amount' => 500, 'currency' => 'PKR', 'penalty_date' => company_today()->toDateString(), 'status' => 'active', 'reason' => 'Wrong name on ticket']);
+    $page()->assertSee('Wrong name on ticket')->assertSee('PKR 44,500');
+
+    $fine->update(['relief_amount' => 200, 'status' => 'relieved']);
+    $page()->assertSee('PKR 44,700');
+})->group('MYS-06');
+
+test('an agent opens and downloads only their own slip, printed under the original name', function () {
+    $agent = actingAsRole('agent', ['name' => 'Sales Name', 'legal_name' => 'Original Person']);
+    $slip = slipFor($agent);
+    $other = slipFor(userWithRole('agent'));
+
+    $this->get(route('people.my-salary.index'))->assertOk()->assertSee(route('people.my-salary.print', $slip->id), false);
+    $this->get(route('people.my-salary.show', $slip->id))->assertOk()->assertSee('Original Person')->assertSee(route('people.my-salary.print', $slip->id), false);
+    $this->get(route('people.my-salary.print', $slip->id))->assertOk()
+        ->assertHeader('content-type', 'application/pdf')->assertDownload('salary-original-person-2026-03.pdf');
+    $this->assertDenied($this->get(route('people.my-salary.print', $other->id)));
+
+    expect(view('pdf.salary', ['salary' => $slip->fresh()])->render())->toContain('Original Person', 'data:image/svg+xml;base64,')->not->toContain('Sales Name')
+        ->and($other->employeeName())->toBe($other->user->name);
+})->group('MYS-07', 'SAL-07', 'SEC-08');
 
 test('team salary shows the team with basic salary and hides outsiders', function () {
     $leader = actingAsRole('team-leader');

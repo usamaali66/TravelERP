@@ -7,7 +7,9 @@
             <x-button variant="secondary" icon="list" :href="route('people.restrictions.index')">Rules</x-button>
         @endperm
         @perm('restriction', 'create')
-            <x-button variant="secondary" icon="building" :href="route('people.penalties.create', ['applies_to' => 'company'])">Company penalty</x-button>
+            @if ($companyAllowed)
+                <x-button variant="secondary" icon="building" :href="route('people.penalties.create', ['applies_to' => 'company'])">Company penalty</x-button>
+            @endif
             <x-button icon="plus" :href="route('people.penalties.create')">Agent penalty</x-button>
         @endperm
     </x-page-header>

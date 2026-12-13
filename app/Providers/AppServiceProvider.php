@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Enums\DiscordChannel;
 use App\Services\Access\PermissionService;
 use App\Services\Access\ScopeResolver;
 use App\Services\Audit\AuditLogger;
@@ -9,7 +10,6 @@ use App\Services\Documents\CloudinaryDocumentStorage;
 use App\Services\Documents\DocumentStorage;
 use App\Services\Documents\LocalDocumentStorage;
 use App\Services\Notifications\DiscordNotifier;
-use App\Services\Notifications\LogDiscordNotifier;
 use App\Services\Notifications\WebhookDiscordNotifier;
 use App\Support\Settings;
 use App\View\Composers\ShellComposer;
@@ -48,9 +48,15 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $this->app->singleton(DiscordNotifier::class, function (): DiscordNotifier {
-            $webhook = (string) config('yourflights.discord_webhook_url');
+            $fallback = config('yourflights.discord_webhook_url');
+            $webhooks = (array) config('yourflights.discord_webhooks', []);
 
-            return $webhook !== '' ? new WebhookDiscordNotifier($webhook) : new LogDiscordNotifier;
+            // The single webhook of earlier versions still feeds flight reminders and the daily report.
+            foreach ([DiscordChannel::FlightReminders, DiscordChannel::DailySalesReport] as $channel) {
+                $webhooks[$channel->value] = filled($webhooks[$channel->value] ?? null) ? $webhooks[$channel->value] : $fallback;
+            }
+
+            return new WebhookDiscordNotifier($webhooks);
         });
     }
 
@@ -135,5 +141,6 @@ class AppServiceProvider extends ServiceProvider
             ->by(mb_strtolower((string) $request->input('email')).'|'.$request->ip()));
 
         RateLimiter::for('inquiries', fn (Request $request): Limit => Limit::perMinute(30)->by((string) $request->ip()));
+        RateLimiter::for('cron', fn (Request $request): Limit => Limit::perMinute(20)->by((string) $request->ip()));
     }
 }

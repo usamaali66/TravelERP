@@ -55,6 +55,7 @@ class DashboardController extends Controller
                 'monthLabel' => Carbon::now(company_tz())->format('F Y'),
             ];
         }
+        // dd($data['trend']['current']);
 
         return view('dashboard.index', $data);
     }

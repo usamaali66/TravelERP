@@ -2,7 +2,9 @@
 @section('title', 'Supplier ledger')
 
 @section('content')
-    <x-page-header title="Supplier ledger" :crumbs="['Supplier ledger' => null]" />
+    <x-page-header title="Supplier ledger" :crumbs="['Supplier ledger' => null]">
+        <x-button icon="calendar" :href="route('finance.ledger.weekly')">Weekly ticket costs</x-button>
+    </x-page-header>
 
     <div class="order-summary-grid" data-anim-stagger>
         <x-stat-card label="Total left to pay" :value="$total" :decimals="2" prefix="GBP " icon="ledger" tone="warning" />
@@ -12,8 +14,9 @@
     </div>
 
     <x-card :flush="true" class="c-resource">
+        @include('finance.ledger.date-filter', ['from' => $from, 'to' => $to, 'clearUrl' => route('finance.ledger.index')])
         <x-table :rows="$rows" empty="No suppliers yet" minWidth="900">
-            <x-slot:head><x-th>Supplier</x-th><x-th numeric>Owed</x-th><x-th numeric>Paid</x-th><x-th numeric>Adjustments</x-th><x-th numeric>Balance left (GBP)</x-th><x-th>By currency</x-th><x-th>Share</x-th></x-slot:head>
+            <x-slot:head><x-th>Supplier</x-th><x-th numeric>Owed</x-th><x-th numeric>Paid</x-th><x-th numeric>Adjustments</x-th><x-th numeric>{{ $from || $to ? 'Balance for these dates (GBP)' : 'Balance left (GBP)' }}</x-th><x-th>By currency</x-th><x-th>Share</x-th></x-slot:head>
             @php($max = max(1, ...$rows->map(fn ($r) => abs((float) $r['balance']))->all() ?: [1]))
             @foreach ($rows as $row)
                 <tr>

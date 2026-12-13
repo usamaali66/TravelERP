@@ -36,8 +36,8 @@ class DashboardService
         [$from, $to] = $this->month(0);
         [$previousFrom, $previousTo] = $this->month(1);
 
-        $current = $this->scoped($user)->whereBetween('created_at', [$from, $to]);
-        $previous = $this->scoped($user)->whereBetween('created_at', [$previousFrom, $previousTo]);
+        $current = $this->scoped($user)->whereBetween('issued_at', [$from, $to])->where('stage', BookingStage::Issued->value);
+        $previous = $this->scoped($user)->whereBetween('issued_at', [$previousFrom, $previousTo]);
 
         $sale = (string) (clone $current)->sum('sale_price');
         $profit = (string) (clone $current)->sum('profit');
@@ -94,8 +94,8 @@ class DashboardService
         [$from, $to] = $this->month(0);
         [$previousFrom, $previousTo] = $this->month(1);
 
-        $now = $this->scoped($user)->whereBetween('created_at', [$from, $to]);
-        $before = $this->scoped($user)->whereBetween('created_at', [$previousFrom, $previousTo]);
+        $now = $this->scoped($user)->whereBetween('issued_at', [$from, $to])->where('stage', BookingStage::Issued->value);
+        $before = $this->scoped($user)->whereBetween('issued_at', [$previousFrom, $previousTo]);
 
         $customers = (clone $now)->whereNotNull('customer_id')->distinct()->count('customer_id');
         $customersBefore = (clone $before)->whereNotNull('customer_id')->distinct()->count('customer_id');
@@ -211,7 +211,10 @@ class DashboardService
      */
     public function todaysBookings(User $user): Collection
     {
-        return $this->scoped($user)->createdToday()->with('creator')->latest()->limit(50)->get();
+        $test = $this->scoped($user)->createdToday()->with('creator')->latest()->limit(50)->get();
+
+        // dd($test);
+        return $test;
     }
 
     /**
@@ -222,7 +225,7 @@ class DashboardService
     public function topDestinations(User $user, int $limit = 5): array
     {
         return $this->scoped($user)
-            ->where('created_at', '>=', now()->subDays(90))
+            ->where('issued_at', '>=', now()->subDays(90))
             ->selectRaw('destination, count(*) as total')
             ->groupBy('destination')
             ->orderByDesc('total')
@@ -328,14 +331,15 @@ class DashboardService
     {
         $zone = Settings::timezone();
         $rows = $this->scoped($user)
-            ->whereBetween('created_at', [$monthStart->copy()->utc(), $monthStart->copy()->endOfMonth()->utc()])
-            ->get(['created_at', 'profit']);
+            ->whereBetween('issued_at', [$monthStart->copy()->utc(), $monthStart->copy()->endOfMonth()->utc()])
+            ->get(['issued_at', 'profit']);
 
         $days = [];
         foreach ($rows as $row) {
-            $day = (int) $row->created_at->copy()->timezone($zone)->day;
+            $day = (int) $row->issued_at->copy()->timezone($zone)->day;
             $days[$day] = Money::round(Money::add($days[$day] ?? '0', $row->profit));
         }
+        // dd($days);
 
         return $days;
     }
@@ -345,7 +349,7 @@ class DashboardService
      */
     private function returningShare(User $user, Carbon $from, Carbon $to): float
     {
-        $period = $this->scoped($user)->whereBetween('created_at', [$from, $to])->whereNotNull('customer_id');
+        $period = $this->scoped($user)->whereBetween('issued_at', [$from, $to])->whereNotNull('customer_id')->where('stage', BookingStage::Issued->value);
         $total = (clone $period)->count();
 
         if ($total === 0) {

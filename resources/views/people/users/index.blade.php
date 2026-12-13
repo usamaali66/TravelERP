@@ -26,6 +26,16 @@
                     @endforeach
                 </select>
             </label>
+            @if ($managers->isNotEmpty())
+                <label class="c-filter"><span>Manager</span>
+                    <select name="manager">
+                        <option value="">All managers</option>
+                        @foreach ($managers as $id => $name)
+                            <option value="{{ $id }}" @selected((string) request('manager') === (string) $id)>{{ $name }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            @endif
             <label class="c-filter"><span>Status</span>
                 <select name="status">
                     <option value="">Active and inactive</option>
@@ -35,12 +45,13 @@
             </label>
         </x-filters>
 
-        <x-table :rows="$users" empty="No users found" emptyText="Try a different search or filter." minWidth="860">
+        <x-table :rows="$users" empty="No users found" emptyText="Try a different search or filter." minWidth="960">
             <x-slot:head>
                 <x-th sort="name">User</x-th>
                 <x-th>Role</x-th>
                 <x-th>Department</x-th>
                 <x-th>Designation</x-th>
+                <x-th>Manager</x-th>
                 <x-th sort="last_seen_at">Last seen</x-th>
                 <x-th>Status</x-th>
                 <x-th><span class="sr-only">Actions</span></x-th>
@@ -65,6 +76,7 @@
                     <td><x-badge status="info">{{ $user->role?->name ?? 'No role' }}</x-badge></td>
                     <td>{{ $user->department?->name ?? '—' }}</td>
                     <td>{{ $user->designation?->name ?? '—' }}</td>
+                    <td>{{ $user->manager?->name ?? '—' }}</td>
                     <td class="nowrap">
                         <span @class(['online-dot', 'is-online' => $user->isOnline()]) title="{{ $user->isOnline() ? 'Online' : 'Offline' }}"></span>
                         <span class="muted">{{ $user->isOnline() ? 'Online' : ($user->last_seen_at ? $user->last_seen_at->diffForHumans() : 'Never') }}</span>

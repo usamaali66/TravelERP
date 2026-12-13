@@ -35,13 +35,13 @@ test('a team leader sees their team only and a manager sees all agents', functio
     $this->actingAs($leader);
     $this->get(route('sales.performance.index'))->assertSee('Team Member')->assertDontSee('Outsider');
 
-    $this->actingAs(userWithRole('team-manager'));
+    actingAsRole('creator');
     $this->get(route('sales.performance.index'))->assertSee('Team Member')->assertSee('Outsider');
 })->group('PRF-04');
 
 test('board figures: bookings, conversion, sale, profit and margin', function () {
     $agent = userWithRole('agent');
-    $inquiries = collect(range(1, 4))->map(fn ($i) => Inquiry::query()->create(['name' => "Lead {$i}", 'status' => InquiryStatus::New, 'assigned_to' => $agent->id]));
+    $inquiries = collect(range(1, 4))->map(fn ($i) => Inquiry::query()->create(['name' => "Lead {$i}", 'status' => InquiryStatus::Intake, 'assigned_to' => $agent->id]));
     Booking::factory()->ownedBy($agent)->create(['sale_price' => '800.00', 'profit' => '150.00', 'inquiry_id' => $inquiries[0]->id]);
     Booking::factory()->ownedBy($agent)->create(['sale_price' => '200.00', 'profit' => '50.00']);
 
@@ -105,10 +105,10 @@ test('the target line uses the target in force in each month', function () {
     expect($graph['target'])->toBe([1000.0, 1000.0, 1000.0, 1500.0, 1500.0, 1500.0]);
 })->group('GRF-03', 'TGT-01');
 
-test('only the creator sets targets and a change keeps the history', function () {
+test('the creator sets targets, agents cannot, and a change keeps the history', function () {
     $agent = userWithRole('agent');
 
-    $this->actingAs(userWithRole('team-manager'));
+    $this->actingAs(userWithRole('agent'));
     $this->assertDenied($this->post(route('sales.targets.store'), ['user_id' => $agent->id, 'effective_from' => company_today()->format('Y-m'), 'target_profit_gbp' => '500']));
 
     actingAsRole('creator');

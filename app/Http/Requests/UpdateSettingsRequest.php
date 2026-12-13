@@ -42,6 +42,7 @@ class UpdateSettingsRequest extends FormRequest
             ...$rules,
             'settings.company_name' => ['required', 'string', 'max:120'],
             'settings.company_email' => ['nullable', 'email', 'max:255'],
+            'settings.invoice_terms' => ['nullable', 'string', 'max:30000'],
             'settings.timezone' => ['required', Rule::in(timezone_identifiers_list())],
             'settings.attendance_timezone' => ['required', Rule::in(timezone_identifiers_list())],
             'settings.base_currency' => ['required', Rule::in(Currency::codes())],

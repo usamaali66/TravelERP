@@ -54,8 +54,8 @@ class DraftService
     }
 
     /**
-     * Initial values: fields marked "prefill" copy the booking attribute (e.g. the airline segments),
-     * and a date-change draft starts from the current dates.
+     * Initial values: fields marked "prefill" copy the booking attribute (e.g. the airline segments), letters start
+     * from their template, and a date-change draft starts from the current dates.
      *
      * @return array<string, mixed>
      */
@@ -67,6 +67,9 @@ class DraftService
             if (! empty($field['prefill'])) {
                 $values[$field['key']] = (string) $booking->getAttribute($field['prefill']);
             }
+            if (! empty($field['template'])) {
+                $values[$field['key']] = DraftLetter::start($field['template'], $booking);
+            }
         }
 
         if ($type->isDateChange()) {
@@ -75,6 +78,7 @@ class DraftService
         }
 
         if ($type->slug === 'e-ticket') {
+            $values['baggage'] = $booking->baggage;
             $values['passenger_names'] = $booking->passengers->map(fn ($p) => $p->fullName())->implode("\n");
             $values['eticket_numbers'] = $booking->passengers->pluck('eticket_number')->filter()->implode("\n");
         }

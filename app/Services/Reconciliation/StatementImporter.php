@@ -15,7 +15,8 @@ use Throwable;
 
 /**
  * CSV statement import: preview the first rows, map the columns, import. Duplicate lines
- * (same account, date, amount and reference) are skipped.
+ * (same account, date, amount and reference) are skipped,
+ * as are withdrawals that were already typed by hand (same account, date and amount).
  */
 class StatementImporter
 {
@@ -74,6 +75,7 @@ class StatementImporter
             ]);
             $imported = 0;
             $skipped = 0;
+            $seenWithdrawals = [];
 
             foreach ($rows as $number => $row) {
                 $date = $this->date($row[$map['date']] ?? '', $map['date_format']);
@@ -81,6 +83,24 @@ class StatementImporter
 
                 if ($date === null || $amount === null) {
                     throw ValidationException::withMessages(['file' => 'Row '.($number + 1 + (! empty($map['has_header']) ? 1 : 0)).' has no valid date or amount. Check the column mapping and the date format.']);
+                }
+
+                // A withdrawal already typed by hand (same day, same amount) is not counted twice.
+                if ((float) $amount < 0) {
+                    $typed = BankStatementLine::query()
+                        ->where('bank_account_id', $account->id)
+                        ->where('is_withdrawal', true)
+                        ->whereDate('line_date', $date)
+                        ->where('amount', $amount)
+                        ->whereNotIn('id', $seenWithdrawals)
+                        ->value('id');
+
+                    if ($typed !== null) {
+                        $seenWithdrawals[] = $typed;
+                        $skipped++;
+
+                        continue;
+                    }
                 }
 
                 $reference = isset($map['reference']) ? mb_substr($row[$map['reference']] ?? '', 0, 250) : null;

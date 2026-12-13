@@ -72,6 +72,7 @@ class Document extends BaseModel
         return match (true) {
             $owner instanceof Booking => $owner,
             $owner instanceof BookingDraft => $owner->booking,
+            $owner instanceof BookingPayment => $owner->booking,
             $owner instanceof Penalty => $owner->booking,
             default => null,
         };

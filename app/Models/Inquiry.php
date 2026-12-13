@@ -10,12 +10,27 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Inquiry extends BaseModel
 {
     use Auditable, HasFactory;
 
     public const SCOPE_FEATURE = 'inquiry';
+
+    protected static function booted(): void
+    {
+        static::creating(function (Inquiry $inquiry): void {
+            $inquiry->inquiry_date ??= company_today();
+        });
+
+        // The comments given when the inquiry is added (by staff or the website) become its first note.
+        static::created(function (Inquiry $inquiry): void {
+            if (trim((string) $inquiry->message) !== '') {
+                $inquiry->notes()->create(['body' => $inquiry->message, 'user_id' => $inquiry->created_by]);
+            }
+        });
+    }
 
     /**
      * @return array<string, string>
@@ -24,6 +39,9 @@ class Inquiry extends BaseModel
     {
         return [
             'status' => InquiryStatus::class,
+            'inquiry_date' => 'date',
+            'departure_date' => 'date',
+            'return_date' => 'date',
             'assigned_at' => 'datetime',
         ];
     }
@@ -40,6 +58,12 @@ class Inquiry extends BaseModel
         return $this->belongsTo(User::class, 'assigned_by')->withTrashed();
     }
 
+    /** @return BelongsTo<User, $this> */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by')->withTrashed();
+    }
+
     /** @return BelongsTo<Booking, $this> */
     public function convertedBooking(): BelongsTo
     {
@@ -50,6 +74,22 @@ class Inquiry extends BaseModel
     public function followUps(): HasMany
     {
         return $this->hasMany(FollowUp::class);
+    }
+
+    /** @return HasMany<InquiryNote, $this> */
+    public function notes(): HasMany
+    {
+        return $this->hasMany(InquiryNote::class)->latest()->latest('id');
+    }
+
+    /**
+     * The newest note, shown on the inquiry list.
+     *
+     * @return HasOne<InquiryNote, $this>
+     */
+    public function latestNote(): HasOne
+    {
+        return $this->hasOne(InquiryNote::class)->latestOfMany();
     }
 
     /**
@@ -89,6 +129,14 @@ class Inquiry extends BaseModel
         }
 
         return in_array((int) $this->assigned_to, app(ScopeResolver::class)->userIdsForScope($user, $scope) ?? [], true);
+    }
+
+    /**
+     * "London → Lagos", or empty while the route is unknown.
+     */
+    public function route(): string
+    {
+        return implode(' → ', array_filter([$this->departure, $this->destination]));
     }
 
     public function auditLabel(): string

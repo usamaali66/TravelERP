@@ -149,3 +149,66 @@ test('flight details images go through the document storage', function () {
     // The image is not listed among the customer documents.
     $this->get(route('sales.bookings.show', $booking->id))->assertDontSee('folder-title', false)->assertSee('No documents yet');
 })->group('DOC-02');
+
+test('after switching to cloudinary, old local files stay readable and the move command uploads them', function () {
+    $agent = actingAsRole('agent');
+    $booking = Booking::factory()->ownedBy($agent)->create();
+    $this->post(route('sales.documents.store', $booking->id), ['category' => 'visa', 'files' => [UploadedFile::fake()->create('visa.pdf', 20, 'application/pdf')]]);
+    $document = $booking->documents()->firstOrFail();
+    $localPath = $document->path;
+
+    // Cloudinary stand-in: keeps files in memory.
+    $cloud = new class implements DocumentStorage
+    {
+        /** @var array<string, string> */
+        public array $files = [];
+
+        public function driver(): string
+        {
+            return 'cloudinary';
+        }
+
+        public function put(UploadedFile $file, string $folder): array
+        {
+            $path = $folder.'/cloud-'.count($this->files);
+            $this->files[$path] = (string) file_get_contents($file->getRealPath());
+
+            return ['path' => $path, 'resource_type' => 'raw'];
+        }
+
+        public function read(string $path, string $resourceType = 'raw'): ?string
+        {
+            return $this->files[$path] ?? null;
+        }
+
+        public function delete(string $path, string $resourceType = 'raw'): bool
+        {
+            unset($this->files[$path]);
+
+            return true;
+        }
+
+        public function exists(string $path, string $resourceType = 'raw'): bool
+        {
+            return isset($this->files[$path]);
+        }
+    };
+    app()->instance(DocumentStorage::class, $cloud);
+
+    $this->get(route('sales.documents.show', $document->id))->assertOk();
+
+    $this->artisan('documents:move-to-cloudinary')->expectsOutputToContain('moved 1, file missing 0, failed 0')->assertSuccessful();
+    $document->refresh();
+    expect($document->driver)->toBe('cloudinary')
+        ->and($document->path)->toStartWith('yourflights/bookings/'.$booking->invoice_no.'/visa/')
+        ->and($cloud->files)->toHaveKey($document->path);
+    Storage::disk('local')->assertExists($localPath);
+    $this->get(route('sales.documents.show', $document->id))->assertOk();
+
+    // Running it again is safe.
+    $this->artisan('documents:move-to-cloudinary')->expectsOutputToContain('moved 0')->assertSuccessful();
+})->group('DOC-08', 'DOC-01');
+
+test('the move command refuses to run while cloudinary is not active', function () {
+    $this->artisan('documents:move-to-cloudinary')->expectsOutputToContain('Cloudinary is not active')->assertFailed();
+})->group('DOC-08');

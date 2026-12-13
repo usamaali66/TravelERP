@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Sales;
 
+use App\Enums\DataScope;
 use App\Http\Controllers\Controller;
 use App\Models\AgentTarget;
 use App\Models\User;
@@ -14,8 +15,8 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Targets. Only the Creator sets them (by default); a change adds a new row so history is kept
- * and earlier months are judged against the target in force then.
+ * Targets. The Creator sets them for anyone and a Team Manager for the people in their team (not for themselves);
+ * a change adds a new row so history is kept and earlier months are judged against the target in force then.
  */
 class TargetController extends Controller
 {
@@ -42,7 +43,9 @@ class TargetController extends Controller
     public function create(Request $request): View
     {
         return view('sales.targets.create', [
-            'agents' => $this->performance->agents($this->user())->pluck('name', 'id'),
+            'agents' => $this->performance->agents($this->user())
+                ->when(! $this->setsAnyTarget(), fn ($agents) => $agents->reject(fn (User $agent) => $agent->is($this->user())))
+                ->pluck('name', 'id'),
             'selected' => $request->integer('agent') ?: null,
         ]);
     }
@@ -56,7 +59,8 @@ class TargetController extends Controller
             'target_profit_gbp' => ['nullable', 'required_without:target_bookings', 'numeric', 'min:0', 'max:99999999'],
         ]);
 
-        if (! $this->scopes->covers($this->user(), 'target', (int) $data['user_id'])) {
+        $personId = (int) $data['user_id'];
+        if (! $this->scopes->covers($this->user(), 'target', $personId) || ($personId === $this->user()->id && ! $this->setsAnyTarget())) {
             $this->deny();
         }
 
@@ -69,5 +73,13 @@ class TargetController extends Controller
         ]);
 
         return $this->done('sales.targets.index', 'Target saved');
+    }
+
+    /**
+     * Whoever sets targets with scope "all" (the Creator by default) may also set their own.
+     */
+    private function setsAnyTarget(): bool
+    {
+        return $this->user()->scopeFor('target') === DataScope::All;
     }
 }

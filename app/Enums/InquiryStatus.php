@@ -2,35 +2,43 @@
 
 namespace App\Enums;
 
+/**
+ * The stage of an inquiry: just received (Intake), being worked on (Engaged), turned into a booking (Converted).
+ */
 enum InquiryStatus: string
 {
-    case New = 'new';
-    case InProgress = 'in_progress';
+    case Intake = 'intake';
+    case Engaged = 'engaged';
     case Converted = 'converted';
-    case Closed = 'closed';
 
     public function label(): string
     {
         return match ($this) {
-            self::New => 'New',
-            self::InProgress => 'In progress',
+            self::Intake => 'Intake',
+            self::Engaged => 'Engaged',
             self::Converted => 'Converted',
-            self::Closed => 'Closed',
         };
     }
 
     public function badge(): string
     {
         return match ($this) {
-            self::New => 'info',
-            self::InProgress => 'warning',
+            self::Intake => 'info',
+            self::Engaged => 'warning',
             self::Converted => 'success',
-            self::Closed => 'neutral',
         };
     }
 
     public function isOpen(): bool
     {
-        return $this === self::New || $this === self::InProgress;
+        return $this !== self::Converted;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function options(): array
+    {
+        return collect(self::cases())->mapWithKeys(fn (self $status): array => [$status->value => $status->label()])->all();
     }
 }

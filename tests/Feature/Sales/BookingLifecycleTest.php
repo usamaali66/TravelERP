@@ -6,6 +6,7 @@ use App\Mail\PaymentReceiptMail;
 use App\Models\Airline;
 use App\Models\AuditLog;
 use App\Models\Booking;
+use App\Models\BookingPayment;
 use App\Models\Customer;
 use App\Models\ExchangeRate;
 use App\Models\Inquiry;
@@ -244,7 +245,7 @@ test('a returning customer is reused by phone and two namesakes stay separate', 
 
 test('converting an inquiry links it and marks it converted', function () {
     $agent = actingAsRole('agent');
-    $inquiry = Inquiry::query()->create(['name' => 'Web Lead', 'email' => 'lead@example.test', 'status' => InquiryStatus::New, 'assigned_to' => $agent->id]);
+    $inquiry = Inquiry::query()->create(['name' => 'Web Lead', 'email' => 'lead@example.test', 'status' => InquiryStatus::Intake, 'assigned_to' => $agent->id]);
 
     $this->post(route('sales.bookings.store'), bookingInput(['inquiry_id' => $inquiry->id]))->assertSessionHasNoErrors();
 
@@ -255,7 +256,7 @@ test('converting an inquiry links it and marks it converted', function () {
 
 test('an agent cannot convert an inquiry assigned to someone else', function () {
     actingAsRole('agent');
-    $inquiry = Inquiry::query()->create(['name' => 'Not mine', 'status' => InquiryStatus::New, 'assigned_to' => userWithRole('agent')->id]);
+    $inquiry = Inquiry::query()->create(['name' => 'Not mine', 'status' => InquiryStatus::Intake, 'assigned_to' => userWithRole('agent')->id]);
 
     $this->assertDenied($this->post(route('sales.bookings.store'), bookingInput(['inquiry_id' => $inquiry->id])));
     expect(Booking::query()->count())->toBe(0);
@@ -292,7 +293,7 @@ test('anyone who can view a booking adds notes, shown with author and date on th
     $this->get(route('sales.bookings.show', $booking->id))->assertOk()->assertSee('Customer asked for an aisle seat')->assertSee($agent->name);
     $this->get(route('sales.bookings.index'))->assertOk()->assertSee($agent->name.', '.fmt_date(now()), false)->assertSee('Customer asked for an aisle');
 
-    actingAsRole('team-manager');
+    $agent->forceFill(['reports_to_id' => actingAsRole('team-manager')->id])->save();
     $this->post(route('sales.bookings.notes', $booking->id), ['body' => 'Checked by accounts'])->assertRedirect();
     expect($booking->notes()->count())->toBe(2);
 
@@ -338,23 +339,61 @@ test('airline segments are shown on the detail page, copied by duplicate file an
         ->contains(fn (AuditLog $entry): bool => array_key_exists('airline_segments', $entry->new_values ?? [])))->toBeTrue();
 })->group('SEG-02', 'SEG-04');
 
-test('the booking list moves a stage in place and learns the next step', function () {
+test('the booking page and its edit form move the stage; the list only shows Edit, Invoice and Payments', function () {
     $agent = actingAsRole('agent');
     $booking = Booking::factory()->ownedBy($agent)->create();
 
-    $this->get(route('sales.bookings.index'))->assertOk()->assertSee('data-stage-inline', false);
+    $stageUrl = route('sales.bookings.stage', $booking->id);
 
-    $this->postJson(route('sales.bookings.stage', $booking->id), ['stage' => 'issued'])
-        ->assertOk()
-        ->assertJson(['stage' => 'issued', 'label' => 'Issued', 'next' => 'clear', 'next_label' => 'Clear']);
+    $this->get(route('sales.bookings.index'))->assertOk()
+        ->assertSeeInOrder(['Invoice', 'Customer', 'Departure', 'Return', 'Sale', 'Profit', 'Received', 'Remaining', 'Due date'])
+        ->assertSee(route('sales.bookings.edit', $booking->id), false)
+        ->assertSee(route('sales.bookings.invoice', $booking->id), false)
+        ->assertSee(route('sales.bookings.show', $booking->id).'#tab-payments', false)
+        ->assertDontSee($stageUrl, false)
+        ->assertDontSee(route('sales.bookings.duplicate', $booking->id), false)
+        ->assertDontSee('>View</a>', false);
+    foreach (['show', 'edit'] as $page) {
+        $this->get(route('sales.bookings.'.$page, $booking->id))->assertOk()
+            ->assertSee($stageUrl, false)->assertSee('To Issued')
+            ->assertSee(route('sales.bookings.duplicate', $booking->id), false)
+            ->assertSee('#tab-notes', false)->assertSee('#tab-payments', false);
+    }
 
-    $this->postJson(route('sales.bookings.stage', $booking->id), ['stage' => 'clear'])
-        ->assertOk()
-        ->assertJson(['stage' => 'clear', 'next' => null]);
+    $this->from(route('sales.bookings.edit', $booking->id))->post($stageUrl, ['stage' => 'issued'])
+        ->assertRedirect(route('sales.bookings.show', $booking->id));
+    expect($booking->fresh()->stage)->toBe(BookingStage::Issued);
+})->group('BKG-01', 'BKG-16');
 
-    $fresh = Booking::factory()->ownedBy($agent)->create();
-    $this->postJson(route('sales.bookings.stage', $fresh->id), ['stage' => 'clear'])->assertUnprocessable()->assertJsonValidationErrors('stage');
-})->group('BKG-01');
+test('the list is searched column by column', function () {
+    $agent = actingAsRole('agent');
+    Booking::factory()->ownedBy($agent)->create(['invoice_no' => 'YFHL901', 'customer_name' => 'First Person', 'departure_date' => '2027-03-01', 'return_date' => '2027-03-20', 'due_date' => '2027-02-01', 'remaining' => '100.00']);
+    Booking::factory()->ownedBy($agent)->create(['invoice_no' => 'YFHL902', 'customer_name' => 'Second Person', 'departure_date' => '2027-06-01', 'return_date' => '2027-06-20', 'due_date' => '2027-05-01', 'remaining' => '0.00']);
+
+    foreach ([
+        ['invoice' => '901'], ['customer' => 'first'], ['departure_to' => '2027-04-01'], ['return_to' => '2027-04-01'],
+        ['due_from' => '2027-01-01', 'due_to' => '2027-03-01'], ['remaining' => 'due'],
+    ] as $search) {
+        $this->get(route('sales.bookings.index', $search))->assertOk()->assertSee('First Person')->assertDontSee('Second Person');
+    }
+})->group('BKG-17');
+
+test('the list shows the agent of each booking, filters by agent and sorts by agent name', function () {
+    actingAsRole('creator');
+    $zara = userWithRole('agent', ['name' => 'Zara Agent']);
+    $adam = userWithRole('agent', ['name' => 'Adam Agent']);
+    Booking::factory()->ownedBy($zara)->create(['customer_name' => 'First Person']);
+    Booking::factory()->ownedBy($adam)->create(['customer_name' => 'Second Person']);
+
+    $this->get(route('sales.bookings.index', ['agent' => $zara->id]))->assertOk()
+        ->assertSee('<td>Zara Agent</td>', false)->assertDontSee('<td>Adam Agent</td>', false)
+        ->assertSee('First Person')->assertDontSee('Second Person');
+    $this->get(route('sales.bookings.index', ['sort' => 'agent', 'dir' => 'asc']))->assertOk()->assertSeeInOrder(['Second Person', 'First Person']);
+    $this->get(route('sales.bookings.index', ['sort' => 'agent', 'dir' => 'desc']))->assertOk()->assertSeeInOrder(['First Person', 'Second Person']);
+
+    // An agent sees only their own files, so there is nobody to choose from.
+    $this->actingAs($adam)->get(route('sales.bookings.index'))->assertOk()->assertSee('Second Person')->assertDontSee('name="agent"', false);
+})->group('BKG-16', 'BKG-17');
 
 test('issued and clear bookings are locked for everyone except the creator', function () {
     $agent = actingAsRole('agent');
@@ -461,7 +500,7 @@ test('a team leader sees the team\'s bookings and a manager sees all', function 
     $this->get(route('sales.bookings.index'))->assertSee('Team Customer')->assertDontSee('Outside Customer');
     $this->get(route('sales.bookings.show', $teamBooking->id))->assertOk();
 
-    $this->actingAs(userWithRole('team-manager'));
+    actingAsRole('creator');
     $this->get(route('sales.bookings.index'))->assertSee('Team Customer')->assertSee('Outside Customer');
 })->group('ROL-02');
 
@@ -507,3 +546,16 @@ test('the booking detail shows every tab', function () {
     }
     $response->assertSee('boarding-pass', false)->assertSee($booking->invoice_no);
 })->group('BKG-10');
+
+test('the Creator deletes a payment with one click on Delete', function () {
+    actingAsRole('creator');
+    $booking = Booking::factory()->create();
+    $payment = BookingPayment::factory()->create(['booking_id' => $booking->id]);
+
+    // A normal button: no press-and-hold script stands between the click and the form.
+    $this->get(route('sales.payments.delete', $payment->id))->assertOk()
+        ->assertSee(route('sales.payments.destroy', $payment->id), false)->assertDontSee('hold-button', false);
+    $this->delete(route('sales.payments.destroy', $payment->id))->assertRedirect();
+
+    expect(BookingPayment::query()->find($payment->id))->toBeNull();
+})->group('PAY-07');

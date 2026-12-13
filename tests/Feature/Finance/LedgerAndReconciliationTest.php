@@ -173,3 +173,39 @@ test('bank accounts store only the last four digits', function () {
     $this->post(route('finance.bank-accounts.store'), ['name' => 'Main', 'currency' => 'GBP', 'last4' => '12345678'])->assertSessionHasErrors('last4');
     $this->post(route('finance.bank-accounts.store'), ['name' => 'Main', 'currency' => 'GBP', 'last4' => '5678', 'is_active' => '1'])->assertSessionHasNoErrors();
 })->group('REC-01');
+
+test('each bank shows what it holds, and a withdrawal typed by hand comes off its balance', function () {
+    actingAsRole('creator');
+    $this->post(route('finance.bank-accounts.store'), ['name' => 'Main account', 'currency' => 'GBP', 'opening_balance' => '1000', 'is_active' => '1'])->assertSessionHasNoErrors();
+    $main = BankAccount::query()->sole();
+    BankStatementLine::query()->create(['bank_account_id' => $main->id, 'line_date' => '2026-03-02', 'amount' => '500.00', 'status' => 'unmatched']);
+    $balance = fn (): string => BankAccount::query()->withTotals()->findOrFail($main->id)->balance();
+
+    $this->get(route('finance.bank-withdrawals.create', ['account' => $main->id]))->assertOk()->assertSee('GBP 1,500.00');
+    $this->post(route('finance.bank-withdrawals.store'), ['bank_account_id' => $main->id, 'line_date' => '2026-03-05', 'amount' => '200', 'description' => 'Cash for office rent'])->assertSessionHasNoErrors();
+    $this->post(route('finance.bank-withdrawals.store'), ['bank_account_id' => $main->id, 'line_date' => '2026-03-05', 'amount' => '-5'])->assertSessionHasErrors('amount');
+
+    expect($balance())->toBe('1300.00');
+    $page = $this->get(route('finance.reconciliation.index', ['account' => $main->id]))->assertOk()->assertSee('Withdraw money')->assertSee('Cash for office rent');
+    expect($page->viewData('totals')->all())->toBe(['GBP' => '1300.00'])
+        ->and($page->viewData('counts')['unmatched_lines'])->toBe(1);
+    $this->get(route('finance.bank-accounts.index'))->assertSee('GBP 1,300.00');
+
+    // Importing the statement later does not take the same withdrawal off twice.
+    $preview = $this->post(route('finance.bank-imports.preview'), ['bank_account_id' => $main->id, 'file' => statementCsv("Date,Details,Ref,Amount\n05/03/2026,ATM,CASH1,-200.00\n")]);
+    $this->post(route('finance.bank-imports.store'), ['bank_account_id' => $main->id, 'token' => $preview->viewData('preview')['token'], 'original_name' => 's.csv', 'date' => 0, 'description' => 1, 'reference' => 2, 'amount' => 3, 'date_format' => 'd/m/Y', 'has_header' => '1'])
+        ->assertSessionHas('toast.message', 'Imported 0 line(s), skipped 1 duplicate(s).');
+    expect($balance())->toBe('1300.00');
+
+    // Removing the withdrawal gives the money back.
+    $this->delete(route('finance.bank-lines.destroy', BankStatementLine::query()->where('is_withdrawal', true)->value('id')))->assertSessionHasNoErrors();
+    expect($balance())->toBe('1500.00');
+})->group('REC-08');
+
+test('an agent cannot withdraw from a bank', function () {
+    $account = BankAccount::query()->create(['name' => 'Main account', 'currency' => 'GBP']);
+    actingAsRole('agent');
+
+    $this->assertDenied($this->post(route('finance.bank-withdrawals.store'), ['bank_account_id' => $account->id, 'line_date' => '2026-03-05', 'amount' => '10']));
+    expect(BankStatementLine::query()->count())->toBe(0);
+})->group('REC-08', 'SEC-08');

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class BookingPayment extends BaseModel
 {
@@ -21,6 +22,16 @@ class BookingPayment extends BaseModel
             'exchange_rate' => 'decimal:8',
             'amount_gbp' => 'decimal:2',
         ];
+    }
+
+    /**
+     * Receipt files (PDF, image or Word) uploaded with the payment.
+     *
+     * @return MorphMany<Document, $this>
+     */
+    public function documents(): MorphMany
+    {
+        return $this->morphMany(Document::class, 'documentable');
     }
 
     /** @return BelongsTo<Booking, $this> */

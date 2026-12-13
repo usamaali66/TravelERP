@@ -85,6 +85,10 @@ class SupplierController extends ResourceController
     {
         $count = $record->bookings()->withTrashed()->count();
 
-        return $count > 0 ? "This supplier is used by {$count} booking(s), so it cannot be deleted. Deactivate it instead." : null;
+        if ($count > 0) {
+            return "This supplier is used by {$count} booking(s), so it cannot be deleted. Deactivate it instead.";
+        }
+
+        return $record->costs()->exists() ? 'This supplier has ticket costs in the ledger, so it cannot be deleted. Deactivate it instead.' : null;
     }
 }

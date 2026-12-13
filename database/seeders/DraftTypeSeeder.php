@@ -17,6 +17,7 @@ class DraftTypeSeeder extends Seeder
                 ['key' => 'new_return_date', 'label' => 'New return date', 'type' => 'date', 'required' => false],
                 ['key' => 'fare_difference', 'label' => 'Fare difference', 'type' => 'number', 'required' => false],
                 ['key' => 'change_fee', 'label' => 'Change fee', 'type' => 'number', 'required' => false],
+                DraftType::CONFIRMATION_FIELD,
                 ['key' => 'supplier_reply', 'label' => 'Supplier reply', 'type' => 'textarea', 'required' => false],
                 ['key' => 'notes', 'label' => 'Notes', 'type' => 'textarea', 'required' => false],
             ]],

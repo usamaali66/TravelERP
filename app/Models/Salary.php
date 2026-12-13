@@ -76,6 +76,14 @@ class Salary extends BaseModel
         return Carbon::create($this->year, $this->month, 1)->format('F Y');
     }
 
+    /**
+     * The original (legal) name printed on the slip; people without one are printed under their portal name.
+     */
+    public function employeeName(): string
+    {
+        return (string) ($this->user?->legal_name ?: $this->user?->name);
+    }
+
     public function auditLabel(): string
     {
         return 'Salary slip: '.($this->user->name ?? '#'.$this->user_id).' '.$this->periodLabel();

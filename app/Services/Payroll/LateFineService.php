@@ -9,6 +9,7 @@ use App\Models\Penalty;
 use App\Models\RestrictionRule;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Notifications\DiscordAlerts;
 use App\Support\Money;
 use App\Support\Settings;
 
@@ -20,6 +21,8 @@ use App\Support\Settings;
 class LateFineService
 {
     public const RULE_NAME = 'Late arrival';
+
+    public function __construct(private readonly DiscordAlerts $discord) {}
 
     public static function amount(): string
     {
@@ -49,7 +52,7 @@ class LateFineService
 
         $shift = substr((string) $user->shift_start, 0, 5);
 
-        return Penalty::query()->create([
+        $penalty = Penalty::query()->create([
             'applies_to' => PenaltyTarget::Agent,
             'user_id' => $user->id,
             'rule_id' => $rule->id,
@@ -60,5 +63,8 @@ class LateFineService
             'status' => PenaltyStatus::Active,
             'attendance_id' => $attendance->id,
         ]);
+        $this->discord->fine($penalty);
+
+        return $penalty;
     }
 }

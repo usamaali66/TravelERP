@@ -33,7 +33,8 @@ class DocumentController extends Controller
         $model = $this->booking($booking);
         $data = $request->validate([
             'files' => ['required', 'array', 'min:1', 'max:20'],
-            'files.*' => DocumentService::fileRules(),
+            // Payment receipts may also be Word files or any image, whatever the general upload setting says.
+            'files.*' => $request->input('category') === 'payment_receipt' ? DocumentService::receiptFileRules() : DocumentService::fileRules(),
             'category' => ['required', Rule::in(Lookup::keys('document_categories'))],
         ]);
 

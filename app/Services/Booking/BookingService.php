@@ -9,13 +9,17 @@ use App\Exceptions\OperationNotAllowed;
 use App\Models\Booking;
 use App\Models\Inquiry;
 use App\Models\User;
+use App\Notifications\PortalNotification;
+use App\Services\Access\ScopeResolver;
 use App\Services\Audit\AuditLogger;
 use App\Services\Currency\RateService;
 use App\Services\Invoice\InvoiceNumberGenerator;
+use App\Services\Notifications\DiscordAlerts;
 use App\Services\Payment\PaymentService;
 use App\Support\Money;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -33,7 +37,7 @@ class BookingService
     private const FIELDS = [
         'supplier_id', 'airline_id', 'title', 'customer_name', 'phone', 'email', 'post_code', 'departure_airport',
         'destination', 'departure_date', 'return_date', 'flight_type', 'booking_class', 'stopover_type',
-        'stopover_detail', 'pnr', 'vendor_locator', 'airline_segments', 'supplier_cost_amount',
+        'stopover_detail', 'pnr', 'vendor_locator', 'baggage', 'airline_segments', 'supplier_cost_amount',
         'supplier_cost_currency', 'payment_method', 'payment_type', 'due_date',
     ];
 
@@ -50,6 +54,8 @@ class BookingService
         private readonly PaymentService $payments,
         private readonly HtmlSanitizer $sanitizer,
         private readonly AuditLogger $audit,
+        private readonly ScopeResolver $scopes,
+        private readonly DiscordAlerts $discord,
     ) {}
 
     /**
@@ -121,6 +127,7 @@ class BookingService
         if ($first !== null) {
             $this->payments->sendReceipt($first);
         }
+        $this->discord->newBooking($booking, $user);
 
         return $booking->fresh();
     }
@@ -226,13 +233,76 @@ class BookingService
         return DB::transaction(function () use ($booking, $from, $target, $user): Booking {
             $booking->forceFill([
                 'stage' => $target,
-                'issued_at' => $target === BookingStage::Issued ? now() : ($target === BookingStage::Booking ? null : $booking->issued_at),
+                // Moving back from Clear keeps the first issue date, so the profit stays in the month it was issued.
+                'issued_at' => now(),
                 'cleared_at' => $target === BookingStage::Clear ? now() : null,
             ]);
             $booking->saveQuietly();
 
             $booking->stageLogs()->create(['from_stage' => $from, 'to_stage' => $target, 'user_id' => $user->id]);
             $this->audit->record('stage_changed', $booking, ['stage' => $from->value], ['stage' => $target->value]);
+
+            return $booking;
+        });
+    }
+
+    /**
+     * Agents a file may be given to: the user's team, or everyone with scope all. Empty for own scope.
+     *
+     * @return Collection<int, User>
+     */
+    public function assignableAgents(User $actor): Collection
+    {
+        $scope = $actor->scopeFor('booking');
+
+        if (! $scope->reachesOthers()) {
+            return collect();
+        }
+
+        $ids = $this->scopes->userIdsForScope($actor, $scope);
+
+        return User::query()->active()
+            ->when($ids !== null, fn ($query) => $query->whereIn('id', $ids))
+            ->orderBy('name')
+            ->get();
+    }
+
+    /**
+     * Give the file to another agent. Its drafts and open follow-up calls move with it, and from now on the booking
+     * counts for the new agent everywhere (lists, reminders, targets, profit).
+     */
+    public function assign(Booking $booking, int $agentId, User $actor): Booking
+    {
+        $previousId = (int) $booking->created_by;
+
+        if ($agentId === $previousId) {
+            return $booking;
+        }
+
+        $agent = $this->assignableAgents($actor)->firstWhere('id', $agentId);
+        if (! $agent instanceof User) {
+            throw ValidationException::withMessages(['agent_id' => 'You can only assign files to active people in your team.']);
+        }
+
+        return DB::transaction(function () use ($booking, $agent, $actor, $previousId): Booking {
+            $previous = $booking->creator?->name;
+
+            $booking->forceFill(['created_by' => $agent->id])->saveQuietly();
+            $booking->setRelation('creator', $agent);
+            $booking->drafts()->where('created_by', $previousId)->update(['created_by' => $agent->id]);
+            $booking->followUps()->whereNull('completed_at')->where('assigned_to', $previousId)->update(['assigned_to' => $agent->id]);
+
+            $this->audit->record('assigned', $booking, ['agent' => $previous], ['agent' => $agent->name]);
+
+            if ($agent->id !== $actor->id) {
+                $agent->notify(new PortalNotification(
+                    PortalNotification::BOOKING_ASSIGNED,
+                    'File assigned to you',
+                    $booking->invoice_no.' · '.$booking->customer_name.' was assigned to you by '.$actor->name.'.',
+                    route('sales.bookings.show', $booking->id),
+                    ['booking_id' => $booking->id],
+                ));
+            }
 
             return $booking;
         });
@@ -251,7 +321,10 @@ class BookingService
      */
     public function canEditCore(Booking $booking, User $user): bool
     {
+
         return ! $booking->isLocked() || $user->isCreator();
+        //   dd($check);z
+
     }
 
     /**

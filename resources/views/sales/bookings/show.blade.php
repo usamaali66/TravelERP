@@ -8,20 +8,9 @@
                 <x-button variant="secondary" icon="edit" :href="route('sales.bookings.edit', $booking->id)">Edit</x-button>
             @endperm
         @endif
-        @perm('booking', 'create')
-            <form method="POST" action="{{ route('sales.bookings.duplicate', $booking->id) }}" data-duplicate>
-                @csrf
-                <x-button type="submit" variant="secondary" icon="copy">Duplicate file</x-button>
-            </form>
-        @endperm
-        @perm('payment', 'create')
-            <x-button variant="secondary" icon="send" :href="route('sales.payments.request', $booking->id)">Send payment request</x-button>
-            <x-button icon="plus" :href="route('sales.payments.create', $booking->id)">Add payment</x-button>
-        @endperm
-        @perm('booking', 'delete')
-            <x-button variant="danger" icon="trash" :href="route('sales.bookings.delete', $booking->id)">Delete</x-button>
-        @endperm
     </x-page-header>
+
+    @include('sales.bookings.actions')
 
     @if ($booking->duplicated_from_id || $booking->duplicates->isNotEmpty())
         <div class="alert alert-info mb">
@@ -79,6 +68,10 @@
             <span class="gate-plane gate-plane-{{ $booking->stage->position() }}" aria-hidden="true"><x-icon name="plane" /></span>
         </ol>
         @perm('booking', 'edit')
+        {{-- @php
+        dd($booking->isLocked());
+        @endphp --}}
+        @if ($booking->isLocked() == false ) 
             <div class="row">
                 @if ($prev = $booking->stage->previous())
                     <form method="POST" action="{{ route('sales.bookings.stage', $booking->id) }}" data-stage-form>
@@ -102,6 +95,8 @@
                     </form>
                 @endif
             </div>
+        @endif
+            
         @endperm
     </section>
 
@@ -150,8 +145,9 @@
                         <div><dt>Post code</dt><dd>{{ $booking->post_code ?: '—' }}</dd></div>
                         <div><dt>Supplier</dt><dd>{{ $booking->supplier?->name }}</dd></div>
                         <div><dt>Vendor locator</dt><dd>{{ $booking->vendor_locator ?: '—' }}</dd></div>
+                        <div><dt>Baggage</dt><dd>{{ $booking->baggage ?: '—' }}</dd></div>
                         @if ($booking->inquiry)
-                            <div><dt>From inquiry</dt><dd>{{ $booking->inquiry->name }} · {{ fmt_date($booking->inquiry->created_at) }}</dd></div>
+                            <div><dt>From inquiry</dt><dd>{{ $booking->inquiry->name }} · {{ fmt_date($booking->inquiry->inquiry_date) }}</dd></div>
                         @endif
                     </dl>
                 </div>
@@ -200,6 +196,14 @@
         </section>
 
         <section class="tab-panel" id="tab-payments" role="tabpanel" hidden>
+            @perm('payment', 'create')
+                <div class="row mb">
+                    <x-button icon="plus" :href="route('sales.payments.create', $booking->id)">Add payment</x-button>
+                    {{-- Hidden for now at the client's request; the page and e-mail still work. Remove this comment to show the button again.
+                    <x-button variant="secondary" icon="send" :href="route('sales.payments.request', $booking->id)">Send payment request</x-button>
+                    --}}
+                </div>
+            @endperm
             <div class="paid-share">
                 <div class="row-between">
                     <span>Received <strong class="odometer" data-count-to="{{ $booking->received_total }}" data-decimals="2" data-prefix="GBP ">{{ money($booking->received_total) }}</strong> of {{ money($booking->sale_price) }}</span>
@@ -226,6 +230,13 @@
                                     <td><x-badge :status="$payment->isMatched() ? 'success' : 'neutral'">{{ $payment->isMatched() ? 'Matched' : 'Not matched' }}</x-badge></td>
                                     <td>
                                         <div class="c-row-actions">
+                                            @php($receiptFile = $payment->documents->where('category', 'payment_receipt')->sortByDesc('id')->first())
+                                            @if ($receiptFile)
+                                                @perm('document', 'view')
+                                                    @php($opensInBrowser = str_starts_with($receiptFile->mime, 'image/') || $receiptFile->mime === 'application/pdf')
+                                                    <a class="secondary-button" href="{{ $opensInBrowser ? route('sales.documents.preview', $receiptFile->id) : route('sales.documents.show', $receiptFile->id) }}" @if ($opensInBrowser) target="_blank" rel="noopener" @endif data-no-bar title="{{ $receiptFile->original_name }}">Receipt</a>
+                                                @endperm
+                                            @endif
                                             @perm('payment', 'view')
                                                 <a class="secondary-button" href="{{ route('sales.payments.receipt', $payment->id) }}" data-no-bar>PDF</a>
                                             @endperm
@@ -236,7 +247,7 @@
                                                 <a class="secondary-button" href="{{ route('sales.payments.edit', $payment->id) }}">Edit</a>
                                             @endperm
                                             @perm('payment', 'delete')
-                                                <a class="secondary-button is-danger" href="{{ route('sales.payments.delete', $payment->id) }}">Remove</a>
+                                                <a class="secondary-button is-danger" href="{{ route('sales.payments.delete', $payment->id) }}">Delete</a>
                                             @endperm
                                         </div>
                                     </td>
@@ -254,7 +265,7 @@
                 <x-form.textarea name="body" label="Add a note" :rows="3" :required="true" />
                 <div><x-button type="submit" icon="note">Add note</x-button></div>
             </form>
-            <div class="timeline mt" data-anim-stagger>
+            <div class="timeline notes mt" data-anim-stagger>
                 @forelse ($booking->notes as $note)
                     <article class="timeline-item">
                         <strong>{{ $note->author?->name ?? 'Unknown' }}</strong>
@@ -323,6 +334,9 @@
                     setTimeout(function () { form.submit(); }, 420);
                 });
             });
+            @if ($errors->has('agent_id'))
+                document.getElementById('assign-file')?.showModal();
+            @endif
             @if (session('fully_paid'))
                 YF.anim.confetti(document.querySelector('.paid-share'));
             @endif

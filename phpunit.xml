@@ -23,7 +23,14 @@
         <env name="ADMIN_EMAIL" value="creator@example.test"/>
         <env name="ADMIN_PASSWORD" value="creator-password-for-tests"/>
         <env name="INQUIRY_API_KEY" value="test-inquiry-key"/>
+        <env name="CRON_KEY" value="test-cron-key"/>
         <env name="DISCORD_WEBHOOK_URL" value=""/>
+        <env name="DISCORD_WEBHOOK_FLIGHT_REMINDERS" value=""/>
+        <env name="DISCORD_WEBHOOK_DAILY_SALES_REPORT" value=""/>
+        <env name="DISCORD_WEBHOOK_SALES_TEAM" value=""/>
+        <env name="DISCORD_WEBHOOK_NEW_LEADS" value=""/>
+        <env name="DISCORD_WEBHOOK_FINES" value=""/>
+        <env name="DISCORD_WEBHOOK_ATTENDANCE" value=""/>
         <env name="DOCUMENT_DISK" value="local"/>
         <env name="CLOUDINARY_URL" value=""/>
         <env name="APP_TIMEZONE" value="Asia/Karachi"/>

@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use Illuminate\Support\Facades\Auth;
+
 enum BookingStage: string
 {
     case Booking = 'booking';
@@ -55,7 +57,9 @@ enum BookingStage: string
      */
     public function isLocked(): bool
     {
-        return $this !== self::Booking;
+        $user = Auth::user();
+
+        return $this !== self::Booking || ! $user->role_id == 1;
     }
 
     public function badge(): string

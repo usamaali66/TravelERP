@@ -26,7 +26,7 @@ class ReconciliationController extends Controller
 
     public function index(Request $request): View
     {
-        $accounts = BankAccount::query()->orderBy('name')->get();
+        $accounts = BankAccount::query()->withTotals()->orderBy('name')->get();
         $account = $accounts->firstWhere('id', $request->integer('account')) ?? $accounts->firstWhere('is_active', true) ?? $accounts->first();
 
         $unmatched = $account ? BankStatementLine::query()->where('bank_account_id', $account->id)
@@ -34,6 +34,8 @@ class ReconciliationController extends Controller
 
         return view('finance.reconciliation.index', [
             'accounts' => $accounts,
+            'totals' => $accounts->groupBy('currency')->map(fn ($same): string => Money::round(Money::add('0', ...$same->map(fn (BankAccount $a): string => $a->balance())->values()->all()))),
+            'withdrawals' => $account ? BankStatementLine::query()->where('bank_account_id', $account->id)->where('is_withdrawal', true)->latest('line_date')->latest('id')->limit(20)->get() : collect(),
             'account' => $account,
             'unmatched' => $unmatched->map(fn (BankStatementLine $line) => ['line' => $line, 'suggestions' => $this->matcher->suggest($line)]),
             'matched' => $account ? BankStatementLine::query()->where('bank_account_id', $account->id)->where('status', BankLineStatus::Matched->value)->with('payments.booking')->latest('matched_at')->limit(20)->get() : collect(),
@@ -41,7 +43,7 @@ class ReconciliationController extends Controller
             'receipts' => BookingPayment::query()->whereNull('bank_line_id')->with('booking')->orderByDesc('paid_at')->limit(50)->get(),
             'imports' => $account ? BankStatementImport::query()->where('bank_account_id', $account->id)->latest()->limit(10)->get() : collect(),
             'counts' => [
-                'unmatched_lines' => $account ? BankStatementLine::query()->where('bank_account_id', $account->id)->where('status', BankLineStatus::Unmatched->value)->count() : 0,
+                'unmatched_lines' => $account ? BankStatementLine::query()->where('bank_account_id', $account->id)->where('is_withdrawal', false)->where('status', BankLineStatus::Unmatched->value)->count() : 0,
                 'unmatched_receipts' => BookingPayment::query()->whereNull('bank_line_id')->count(),
                 'matched' => $account ? BankStatementLine::query()->where('bank_account_id', $account->id)->where('status', BankLineStatus::Matched->value)->count() : 0,
                 'disputed' => $account ? BankStatementLine::query()->where('bank_account_id', $account->id)->where('status', BankLineStatus::Disputed->value)->count() : 0,
@@ -119,7 +121,7 @@ class ReconciliationController extends Controller
             'methods' => $methods,
             'sources' => $sources,
             'receipts' => $payments->whereNull('bank_line_id')->values(),
-            'lines' => BankStatementLine::query()->whereIn('status', [BankLineStatus::Unmatched->value, BankLineStatus::Disputed->value])
+            'lines' => BankStatementLine::query()->where('is_withdrawal', false)->whereIn('status', [BankLineStatus::Unmatched->value, BankLineStatus::Disputed->value])
                 ->whereDate('line_date', '>=', $from)->whereDate('line_date', '<=', $to)->with('account')->orderBy('line_date')->get(),
         ];
     }

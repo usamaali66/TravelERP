@@ -265,43 +265,7 @@
     });
   }
 
-  /* ---------- Booking list: move a stage in place (badge cross-fade, row sweep) ---------- */
-  var badgeClass = { success: 'green', green: 'green', info: 'blue', blue: 'blue', primary: 'blue', warning: 'amber', amber: 'amber', yellow: 'amber', danger: 'red', red: 'red' };
-  document.addEventListener('submit', function (e) {
-    var form = e.target.closest('form[data-stage-inline]');
-    if (!form || e.defaultPrevented) { return; }
-    e.preventDefault();
-    if (form.dataset.busy === '1') { return; }
-    form.dataset.busy = '1';
-    var button = form.querySelector('[data-stage-label]');
-    if (button) { button.disabled = true; }
-
-    YF.request(form.action, { method: 'POST', body: new FormData(form) }).then(function (res) {
-      form.dataset.busy = '';
-      if (button) { button.disabled = false; }
-      if (!res.ok) {
-        if (res.status !== 403) { toast((res.data && res.data.message) || 'The stage could not be changed.', 'error'); }
-        return;
-      }
-      var row = form.closest('tr');
-      var badge = row && row.querySelector('[data-stage-badge]');
-      if (badge) {
-        badge.textContent = res.data.label;
-        badge.className = badge.className.replace(/\b(green|blue|amber|red|grey)\b/g, '').trim() + ' ' + (badgeClass[res.data.badge] || 'grey');
-        anim.restart(badge, 'is-swap');
-      }
-      if (row) { anim.restart(row, 'row-sweep'); }
-      if (res.data.next) {
-        form.querySelector('[name="stage"]').value = res.data.next;
-        if (button) { button.textContent = 'To ' + res.data.next_label; }
-      } else {
-        form.remove();
-      }
-      toast(res.data.message, 'success');
-    });
-  }, true);
-
-  /* ---------- Forms: double-submit guard, loader, confirm hold ---------- */
+  /* ---------- Forms: double-submit guard and loader ---------- */
   document.addEventListener('submit', function (e) {
     var form = e.target;
     if (e.defaultPrevented || form.hasAttribute('data-no-guard')) { return; }
@@ -321,37 +285,6 @@
       form.dataset.submitted = '';
       form.querySelectorAll('.is-submitting').forEach(function (b) { b.classList.remove('is-submitting'); b.disabled = false; b.removeAttribute('aria-busy'); });
     });
-  });
-
-  // Press-and-hold delete: the button submits only after a 900 ms hold (keyboard: Enter/Space works at once).
-  document.addEventListener('pointerdown', function (e) {
-    var btn = e.target.closest('.hold-button');
-    if (!btn || btn.disabled || anim.isOff()) { return; }
-    btn.dataset.held = '';
-    btn.classList.add('is-holding');
-    var timer = setTimeout(function () {
-      btn.dataset.held = '1';
-      btn.classList.remove('is-holding');
-      btn.click();
-    }, 900);
-    function cancel() {
-      clearTimeout(timer);
-      btn.classList.remove('is-holding');
-      btn.removeEventListener('pointerup', cancel);
-      btn.removeEventListener('pointerleave', cancel);
-    }
-    btn.addEventListener('pointerup', cancel);
-    btn.addEventListener('pointerleave', cancel);
-  });
-  document.addEventListener('click', function (e) {
-    var btn = e.target.closest('.hold-button');
-    if (!btn || anim.isOff()) { return; }
-    // e.detail === 0 means the click came from the keyboard.
-    if (btn.dataset.held !== '1' && e.detail !== 0) {
-      e.preventDefault();
-      var hint = btn.querySelector('.hold-hint');
-      if (hint) { hint.hidden = false; }
-    }
   });
 
   /* ---------- Small helpers ---------- */

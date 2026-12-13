@@ -20,6 +20,7 @@ use App\Models\RestrictionRule;
 use App\Models\Role;
 use App\Models\Supplier;
 use App\Models\SupplierAdjustment;
+use App\Models\SupplierCost;
 use App\Models\SupplierPayment;
 use App\Models\User;
 use App\Notifications\PortalNotification;
@@ -82,6 +83,7 @@ class RouteProbe
             self::routes(),
             fn (Route $route): bool => ! in_array($route->getName(), ['login', 'login.store'], true)
                 && ! str_starts_with((string) $route->getName(), 'api.public.')
+                && ! str_starts_with((string) $route->getName(), 'cron.') // guarded by CRON_KEY instead of sign-in
         ));
     }
 
@@ -186,7 +188,7 @@ class RouteProbe
                 $this->actor,
             )->id,
             'sales.draft-types' => fn () => DraftType::query()->create(['name' => 'Probe type', 'slug' => 'probe-type', 'fields_schema' => [['key' => 'notes', 'label' => 'Notes', 'type' => 'textarea', 'required' => false]]])->id,
-            'sales.inquiries' => fn () => Inquiry::query()->create(['name' => 'Probe Lead', 'email' => 'lead@example.test', 'status' => 'new', 'assigned_to' => $this->actor->id])->id,
+            'sales.inquiries' => fn () => Inquiry::query()->create(['name' => 'Probe Lead', 'email' => 'lead@example.test', 'status' => 'intake', 'assigned_to' => $this->actor->id])->id,
             'sales.followups' => fn () => FollowUp::query()->create(['booking_id' => $this->booking()->id, 'type' => 'payment_call', 'assigned_to' => $this->actor->id, 'scheduled_at' => now()->addDay()])->id,
             'sales.performance.agent' => fn () => $this->actor->id,
             'people.leaves' => function (): int {
@@ -203,6 +205,7 @@ class RouteProbe
             'people.my-salary' => fn () => app(PayrollService::class)->save($this->actor, 2025, 2, [], $this->actor)->id,
             'finance.ledger' => fn () => $this->booking()->supplier_id,
             'finance.ledger-payments' => fn () => SupplierPayment::query()->create(['supplier_id' => $this->booking()->supplier_id, 'paid_on' => '2026-03-01', 'amount' => 100, 'currency' => 'GBP', 'exchange_rate' => 1, 'amount_gbp' => 100])->id,
+            'finance.ledger-costs' => fn () => SupplierCost::factory()->create(['supplier_id' => $this->booking()->supplier_id])->id,
             'finance.ledger-adjustments' => fn () => SupplierAdjustment::query()->create(['supplier_id' => $this->booking()->supplier_id, 'adjusted_on' => '2026-03-01', 'kind' => 'refund', 'direction' => 'decrease', 'amount' => 10, 'currency' => 'GBP', 'exchange_rate' => 1, 'amount_gbp' => 10])->id,
             'finance.bank-accounts' => fn () => BankAccount::query()->create(['name' => 'Probe deletable', 'currency' => 'GBP'])->id,
             'finance.bank-imports' => fn () => BankStatementImport::query()->create(['bank_account_id' => $this->bankAccount()->id, 'original_name' => 'probe.csv'])->id,

@@ -22,20 +22,24 @@ use App\Services\Booking\BookingService;
 use App\Services\Booking\CustomerService;
 use App\Services\Currency\RateService;
 use App\Services\Documents\DocumentService;
+use App\Services\Invoice\InvoiceDocument;
 use App\Services\Performance\TargetService;
 use App\Support\Lookup;
 use App\Support\Money;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Bookings: lists, the booking form, the detail page, stage moves, duplicate file, notes, export.
+ * Bookings: lists, the booking form, the detail page, the customer's invoice, stage moves, file assign, duplicate file, notes, export.
  */
 class BookingController extends Controller
 {
@@ -102,7 +106,7 @@ class BookingController extends Controller
             'supplier_cost_currency' => 'GBP',
             'payment_type' => 'partial',
             'booking_class' => 'economy',
-            'inquiry_id' => $request->integer('inquiry') ?: null,
+            ...$this->fromInquiry($request->integer('inquiry')),
         ]));
     }
 
@@ -125,7 +129,7 @@ class BookingController extends Controller
     public function show(int $id, CustomerService $customers): View
     {
         $booking = $this->find($id, 'view');
-        $booking->load(['passengers', 'payments.receiver', 'notes.author', 'stageLogs.user', 'creator', 'supplier', 'airline',
+        $booking->load(['passengers', 'payments.receiver', 'payments.documents', 'notes.author', 'stageLogs.user', 'creator', 'supplier', 'airline',
             'customer', 'duplicatedFrom', 'duplicates', 'inquiry', 'documents.uploader', 'drafts.type', 'followUps.assignee']);
         $user = $this->user();
 
@@ -138,6 +142,7 @@ class BookingController extends Controller
             'paidShare' => Money::isPositive($booking->sale_price) ? min(100, (float) Money::percent($booking->received_total, $booking->sale_price)) : 0,
             'currencies' => Currency::codes(),
             'draftTypes' => DraftType::query()->where('is_active', true)->orderBy('name')->get(),
+            'assignable' => Gate::allows('assign', $booking) ? $this->bookings->assignableAgents($user)->pluck('name', 'id') : collect(),
             'drafts' => BookingDraft::query()->where('booking_id', $booking->id)->with('type', 'creator')->latest()->get(),
         ]);
     }
@@ -156,7 +161,13 @@ class BookingController extends Controller
         $user = $this->user();
         $data = $request->validated();
 
-        $this->bookings->update($booking, $data, $user);
+        DB::transaction(function () use ($booking, $data, $user): void {
+            $updated = $this->bookings->update($booking, $data, $user);
+            if (filled($data['agent_id'] ?? null) && (int) $data['agent_id'] !== (int) $updated->created_by) {
+                Gate::authorize('assign', $updated);
+                $this->bookings->assign($updated, (int) $data['agent_id'], $user);
+            }
+        });
         $this->storeUploads($request, $booking, $user);
 
         return $this->done('sales.bookings.show', 'Booking updated', ['id' => $booking->id]);
@@ -205,7 +216,7 @@ class BookingController extends Controller
             ->with('toast', ['type' => 'success', 'message' => 'Duplicated from '.$original->invoice_no.' as '.$copy->invoice_no]);
     }
 
-    public function stage(Request $request, int $id): RedirectResponse|JsonResponse
+    public function stage(Request $request, int $id): RedirectResponse
     {
         $booking = Booking::query()->findOrFail($id);
         Gate::authorize('stage', $booking);
@@ -215,20 +226,37 @@ class BookingController extends Controller
 
         $message = $booking->invoice_no.' moved to '.$booking->stage->label();
 
-        if ($request->expectsJson()) {
-            $next = $booking->stage->next();
+        // Always the booking page: after issuing, the Edit form is locked for the agent.
+        return $this->done('sales.bookings.show', $message, ['id' => $booking->id]);
+    }
 
-            return response()->json([
-                'message' => $message,
-                'stage' => $booking->stage->value,
-                'label' => $booking->stage->label(),
-                'badge' => $booking->stage->badge(),
-                'next' => $next?->value,
-                'next_label' => $next?->label(),
-            ]);
-        }
+    /**
+     * File assign: the booking moves to another agent.
+     */
+    public function assign(Request $request, int $id): RedirectResponse
+    {
+        $booking = $this->find($id, 'assign');
+        $data = $request->validate(['agent_id' => ['required', 'integer', Rule::exists('users', 'id')->whereNull('deleted_at')]], [], ['agent_id' => 'agent']);
 
-        return back()->with('toast', ['type' => 'success', 'message' => $message]);
+        $this->bookings->assign($booking, (int) $data['agent_id'], $this->user());
+
+        return $this->done('sales.bookings.show', $booking->invoice_no.' is now with '.$booking->creator?->name, ['id' => $booking->id]);
+    }
+
+    /**
+     * The customer's invoice in the browser, ready to print.
+     */
+    public function invoice(int $id, InvoiceDocument $invoice): View
+    {
+        return view('pdf.invoice', [...$invoice->data($this->find($id, 'view')), 'screen' => true]);
+    }
+
+    public function invoicePdf(int $id, InvoiceDocument $invoice): Response
+    {
+        $booking = $this->find($id, 'view');
+
+        return Pdf::loadView('pdf.invoice', $invoice->data($booking, embedImages: true))
+            ->download('invoice-'.$booking->invoice_no.'.pdf');
     }
 
     /**
@@ -267,14 +295,15 @@ class BookingController extends Controller
 
         $inquiries = $user->canDo('inquiry')
             ? Inquiry::query()->visibleTo($user)
-                ->where(fn (Builder $q) => $q->whereIn('status', [InquiryStatus::New->value, InquiryStatus::InProgress->value])
+                ->where(fn (Builder $q) => $q->whereIn('status', [InquiryStatus::Intake->value, InquiryStatus::Engaged->value])
                     ->when($booking->inquiry_id, fn (Builder $inner) => $inner->orWhere('id', $booking->inquiry_id)))
-                ->latest()->limit(200)->get()->mapWithKeys(fn (Inquiry $i) => [$i->id => $i->name.' · '.fmt_date($i->created_at)])
+                ->latest()->limit(200)->get()->mapWithKeys(fn (Inquiry $i) => [$i->id => $i->name.' · '.fmt_date($i->inquiry_date)])
             : collect();
 
         return view('sales.bookings.form', [
             'booking' => $booking,
             'isCreator' => $user->isCreator(),
+            'assignable' => $booking->exists && Gate::allows('assign', $booking) ? $this->bookings->assignableAgents($user)->pluck('name', 'id') : collect(),
             'suppliers' => Supplier::query()->where(fn (Builder $q) => $q->where('is_active', true)->when($booking->supplier_id, fn ($inner) => $inner->orWhere('id', $booking->supplier_id)))
                 ->orderBy('name')->get(['id', 'name', 'billing_currency']),
             'airlines' => Airline::query()->orderBy('code')->get()->mapWithKeys(fn (Airline $a) => [$a->id => $a->label()]),
@@ -295,6 +324,33 @@ class BookingController extends Controller
                 'card_charges_deduction' => $p->card_charges_deduction, 'payment_received_from_card' => $p->payment_received_from_card,
             ])->all() : [[]]),
         ]);
+    }
+
+    /**
+     * "Convert to booking": the new booking form starts with what the inquiry already knows.
+     *
+     * @return array<string, mixed>
+     */
+    private function fromInquiry(int $inquiryId): array
+    {
+        $user = $this->user();
+        $inquiry = $inquiryId > 0 && $user->canDo('inquiry') ? Inquiry::query()->visibleTo($user)->find($inquiryId) : null;
+
+        if ($inquiry === null) {
+            return [];
+        }
+
+        return [
+            'inquiry_id' => $inquiry->id,
+            'customer_name' => $inquiry->name,
+            'phone' => $inquiry->phone,
+            'email' => $inquiry->email,
+            'departure_airport' => $inquiry->departure,
+            'destination' => $inquiry->destination,
+            'departure_date' => $inquiry->departure_date,
+            'return_date' => $inquiry->return_date,
+            'flight_type' => $inquiry->return_date !== null ? 'round' : 'one_way',
+        ];
     }
 
     /**

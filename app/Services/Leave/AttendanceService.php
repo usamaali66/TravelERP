@@ -4,6 +4,7 @@ namespace App\Services\Leave;
 
 use App\Models\Attendance;
 use App\Models\User;
+use App\Services\Notifications\DiscordAlerts;
 use App\Services\Payroll\LateFineService;
 use App\Support\Settings;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -21,7 +22,10 @@ use LogicException;
  */
 class AttendanceService
 {
-    public function __construct(private readonly LateFineService $lateFines) {}
+    public function __construct(
+        private readonly LateFineService $lateFines,
+        private readonly DiscordAlerts $discord,
+    ) {}
 
     /**
      * First sign-in of the shift creates the row (and, when late, the late fine).
@@ -48,6 +52,8 @@ class AttendanceService
             // Two sign-ins at the same moment: the other one created the row first.
             return $this->rowFor($user, $shiftDate) ?? throw new LogicException('Attendance row missing after a duplicate insert.');
         }
+
+        $this->discord->checkedIn($attendance, $user);
 
         if ($attendance->is_late) {
             $this->lateFines->issue($attendance, $user);
@@ -82,6 +88,7 @@ class AttendanceService
             'check_out' => $at->format('H:i:s'),
             'left_early' => $at->lt($this->shiftEnd($user, $shiftDate)),
         ]);
+        $this->discord->checkedOut($attendance, $user);
 
         return $attendance;
     }

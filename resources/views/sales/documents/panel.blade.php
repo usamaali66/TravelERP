@@ -9,10 +9,10 @@
     <form method="POST" action="{{ route('sales.documents.store', $owner->id) }}" enctype="multipart/form-data" class="dropzone-form" data-dropzone>
         @csrf
         <label class="dropzone">
-            <input type="file" name="files[]" multiple accept="{{ collect(explode(',', (string) setting('upload_allowed_types')))->map(fn ($t) => '.'.trim($t))->implode(',') }}" data-drop-input>
+            <input type="file" name="files[]" multiple accept="{{ collect(explode(',', (string) setting('upload_allowed_types')))->map(fn ($t) => trim($t))->merge(\App\Services\Documents\DocumentService::RECEIPT_TYPES)->unique()->map(fn ($t) => '.'.$t)->implode(',') }}" data-drop-input>
             <x-icon name="upload" />
             <strong>Drop files here or click to choose</strong>
-            <small>{{ strtoupper((string) setting('upload_allowed_types')) }} · up to {{ setting('upload_max_mb') }} MB each</small>
+            <small>{{ strtoupper((string) setting('upload_allowed_types')) }} · up to {{ setting('upload_max_mb') }} MB each · Payment receipts may also be Word or any image</small>
             <span class="drop-progress" hidden><span class="progress-track"><span class="progress-fill"></span></span><span class="drop-plane"><x-icon name="plane" /></span></span>
             <span class="drop-names muted" data-drop-names></span>
         </label>

@@ -1,6 +1,6 @@
 @props(['search' => true, 'placeholder' => 'Search…', 'reset' => null])
 {{-- Filter bar of a list (GET form): search box, any filter controls in the slot, Apply and Reset. --}}
-<form method="GET" class="c-toolbar" data-no-guard>
+<form method="GET" {{ $attributes->class(['c-toolbar']) }} data-no-guard>
     @foreach (request()->only(['list', 'filter', 'sort', 'dir', 'per_page', 'tab']) as $key => $value)
         <input type="hidden" name="{{ $key }}" value="{{ $value }}">
     @endforeach

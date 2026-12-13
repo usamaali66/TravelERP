@@ -2,6 +2,7 @@
 
 use App\Enums\BookingStage;
 use App\Enums\PaymentType;
+use App\Mail\AgentFlightReminderMail;
 use App\Mail\FlightReminderMail;
 use App\Models\AgentTarget;
 use App\Models\Booking;
@@ -29,15 +30,28 @@ test('flights:remind sends on the reminder days only and never twice', function 
     $this->artisan('flights:remind')->assertSuccessful();
     $this->artisan('flights:remind')->expectsOutputToContain('nothing to send')->assertSuccessful();
 
-    // Days 3 and 1 (setting reminder_send_days = 3,1), two channels each.
-    expect(ReminderLog::query()->count())->toBe(4)
+    // Days 3 and 1 (setting reminder_send_days = 3,1), three channels each (Discord, agent e-mail, client e-mail).
+    expect(ReminderLog::query()->count())->toBe(6)
         ->and(ReminderLog::query()->where('booking_id', $in2->id)->exists())->toBeFalse()
-        ->and(ReminderLog::query()->where(['booking_id' => $in3->id, 'days_before' => 3])->count())->toBe(2)
-        ->and(ReminderLog::query()->where(['booking_id' => $in1->id, 'days_before' => 1])->count())->toBe(2);
+        ->and(ReminderLog::query()->where(['booking_id' => $in3->id, 'days_before' => 3])->count())->toBe(3)
+        ->and(ReminderLog::query()->where(['booking_id' => $in1->id, 'days_before' => 1])->count())->toBe(3);
 
     Mail::assertQueued(FlightReminderMail::class, 2);
     expect($agent->notifications()->where('data', 'like', '%flight_reminder%')->count())->toBe(2);
 })->group('REM-03', 'REM-04');
+
+test('the reminder is e-mailed to the agent of the file and to the customer', function () {
+    $agent = userWithRole('agent', ['email' => 'agent@example.test']);
+    $booking = Booking::factory()->ownedBy($agent)->departingInDays(3)->create(['email' => 'customer@example.test']);
+    $left = Booking::factory()->ownedBy(userWithRole('agent', ['is_active' => false]))->departingInDays(3)->create();
+
+    $this->artisan('flights:remind')->assertSuccessful();
+
+    Mail::assertQueued(AgentFlightReminderMail::class, fn ($mail) => $mail->hasTo('agent@example.test') && str_contains($mail->render(), $booking->phone));
+    Mail::assertQueued(FlightReminderMail::class, fn ($mail) => $mail->hasTo('customer@example.test'));
+    Mail::assertQueued(AgentFlightReminderMail::class, 1);
+    expect(ReminderLog::query()->where(['booking_id' => $left->id, 'channel' => 'agent_email'])->value('status'))->toBe('skipped');
+})->group('REM-05');
 
 test('without a discord webhook the discord reminder is skipped, never an error', function () {
     $booking = Booking::factory()->departingInDays(3)->create();
@@ -69,7 +83,7 @@ test('changing reminder_send_days changes who is reminded', function () {
 
     $this->artisan('flights:remind')->assertSuccessful();
 
-    expect(ReminderLog::query()->where('booking_id', $booking->id)->count())->toBe(2);
+    expect(ReminderLog::query()->where('booking_id', $booking->id)->count())->toBe(3);
 })->group('REM-04', 'SET-01');
 
 test('payments:due-alerts creates one alert per overdue booking per day until paid', function () {
@@ -93,7 +107,7 @@ test('the overdue booking is highlighted in the list', function () {
     $agent = actingAsRole('agent');
     Booking::factory()->ownedBy($agent)->create(['payment_type' => PaymentType::Partial, 'remaining' => '500.00', 'due_date' => company_today()->toDateString()]);
 
-    $this->get(route('sales.bookings.index'))->assertOk()->assertSee('row-overdue', false)->assertSee('Overdue ·');
+    $this->get(route('sales.bookings.index'))->assertOk()->assertSee('row-overdue', false)->assertSee('text-danger">Overdue</small>', false);
 })->group('REM-02');
 
 test('discord:daily-digest runs once a day and falls back to the log', function () {

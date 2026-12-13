@@ -18,6 +18,9 @@ final class Settings
     /** @var array<string, string|null>|null */
     private static ?array $loaded = null;
 
+    /**
+     * The saved value, then $default, then the default in config/yourflights.php.
+     */
     public static function get(string $key, mixed $default = null): mixed
     {
         $values = self::all();
@@ -29,17 +32,17 @@ final class Settings
         return $default ?? (config("yourflights.settings.{$key}")[0] ?? null);
     }
 
-    public static function int(string $key, int $default = 0): int
+    public static function int(string $key, ?int $default = null): int
     {
         return (int) self::get($key, $default);
     }
 
-    public static function bool(string $key, bool $default = false): bool
+    public static function bool(string $key, ?bool $default = null): bool
     {
         return filter_var(self::get($key, $default), FILTER_VALIDATE_BOOLEAN);
     }
 
-    public static function string(string $key, string $default = ''): string
+    public static function string(string $key, ?string $default = null): string
     {
         return (string) self::get($key, $default);
     }

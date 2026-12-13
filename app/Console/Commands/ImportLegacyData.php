@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Access\UserService;
 use App\Services\Audit\AuditLogger;
 use App\Services\Booking\CustomerService;
+use App\Services\Notifications\DiscordAlerts;
 use App\Support\Settings;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -40,8 +41,16 @@ use Throwable;
  * received (Full = the sale price when no amount was recorded). Nothing is e-mailed and no fines are created.
  * Inquiries: only genuine ones (the May 2026 bot flood and spam entries are skipped).
  * The old creator account is merged into this app's first Creator (its name, e-mail and password are kept).
+ *
+ * --fresh first deletes everything recorded in this app (test entries included), so that only the old portal's
+ * data is left. Settings, roles, permissions, lookups, currencies, departments, bank accounts and the accounts
+ * of staff who are in the old portal are kept, and so is the audit trail (the database does not let it be
+ * deleted). Take a database backup before using it.
  */
-#[Signature('legacy:import {--dry-run : Run everything inside a transaction and roll it back}')]
+#[Signature('legacy:import
+    {--dry-run : Run everything inside a transaction and roll it back}
+    {--fresh : First delete everything recorded in this app, so only the old portal\'s data is left}
+    {--force : Do not ask before a --fresh run}')]
 #[Description('Import or update users, bookings, passengers, payments, notes, attendance, inquiries and logins from the old portal database')]
 class ImportLegacyData extends Command
 {
@@ -51,6 +60,16 @@ class ImportLegacyData extends Command
     private const FLOOD_FROM = '2026-05-28';
 
     private const FLOOD_TO = '2026-05-30';
+
+    /** What --fresh empties: everything that is recorded while working, children before their parents. */
+    private const RECORDED_TABLES = [
+        'reminder_logs', 'follow_ups', 'inquiry_notes', 'inquiries', 'documents', 'booking_drafts', 'booking_stage_logs',
+        'booking_notes', 'booking_payments', 'booking_passengers', 'supplier_payment_booking', 'supplier_adjustments',
+        'supplier_costs', 'bank_statement_lines', 'bank_statement_imports', 'supplier_payments', 'bookings', 'customers',
+        'attendances', 'login_histories', 'holiday_entries', 'salary_lines', 'salaries', 'penalties', 'advance_repayments',
+        'advances', 'security_deposit_entries', 'security_deposits', 'holiday_allowances', 'leave_days', 'leaves',
+        'leave_balances', 'agent_targets', 'notifications', 'jobs', 'job_batches', 'failed_jobs',
+    ];
 
     private Connection $old;
 
@@ -77,7 +96,14 @@ class ImportLegacyData extends Command
 
     public function handle(UserService $userService, CustomerService $customers, AuditLogger $audit): int
     {
+        // Imported history is never announced on the company Discord.
+        return DiscordAlerts::muted(fn (): int => $this->import($userService, $customers, $audit));
+    }
+
+    private function import(UserService $userService, CustomerService $customers, AuditLogger $audit): int
+    {
         $this->old = DB::connection('legacy');
+        $fresh = (bool) $this->option('fresh');
 
         $creator = User::query()->whereHas('role', fn ($q) => $q->where('slug', Role::CREATOR))->orderBy('id')->first();
         if ($creator === null) {
@@ -86,13 +112,23 @@ class ImportLegacyData extends Command
             return self::FAILURE;
         }
 
-        $last = AuditLog::query()->where('event', 'imported')->max('created_at');
+        if ($fresh && ! $this->option('dry-run') && ! $this->option('force')
+            && ! $this->confirm('This DELETES every booking, payment, inquiry, attendance day, salary and fine recorded here, then imports the old portal. Do you have a backup and want to continue?')) {
+            $this->warn('Nothing was changed.');
+
+            return self::FAILURE;
+        }
+
+        $last = $fresh ? null : AuditLog::query()->where('event', 'imported')->max('created_at');
         $this->lastImport = $last ? Carbon::parse((string) $last, 'UTC') : null;
 
         auth()->setUser($creator);
         DB::beginTransaction();
 
         try {
+            if ($fresh) {
+                $this->deleteRecordedData($creator);
+            }
             $this->importUsers($userService, $creator);
             $this->importReferenceData();
             $this->importBookings($customers, $audit);
@@ -101,6 +137,8 @@ class ImportLegacyData extends Command
             $this->importInquiries();
             $this->importLogins();
             $this->listMissingBookings();
+            // Every account gets its security deposit, holiday allowance and leave balance for this year.
+            User::query()->get()->each(fn (User $user) => $userService->ensureAccounts($user));
             $audit->record('imported', null, null, $this->counts, $this->lastImport === null ? 'Old portal data import' : 'Old portal data update');
         } catch (Throwable $e) {
             DB::rollBack();
@@ -110,6 +148,9 @@ class ImportLegacyData extends Command
         }
 
         $this->option('dry-run') ? DB::rollBack() : DB::commit();
+        if ($fresh && ! $this->option('dry-run')) {
+            $this->callSilently('cache:clear');
+        }
 
         $this->table(['Imported', 'Rows'], collect($this->counts)->map(fn ($n, $k) => [$k, $n])->values()->all());
         foreach ($this->notes as $note) {
@@ -118,6 +159,28 @@ class ImportLegacyData extends Command
         $this->info($this->option('dry-run') ? 'Dry run: everything was rolled back.' : 'Import complete.');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Delete everything recorded in this app, plus the accounts, suppliers and airlines the old portal does not have.
+     */
+    private function deleteRecordedData(User $creator): void
+    {
+        foreach (self::RECORDED_TABLES as $table) {
+            DB::table($table)->delete();
+        }
+        DB::table('invoice_counters')->update(['last_number' => 0]);
+
+        $emails = $this->old->table('users')->pluck('email')->map(fn ($email) => Str::lower(trim((string) $email)))->all();
+        $extra = User::withTrashed()->with('role')->whereKeyNot($creator->id)->get()
+            ->reject(fn (User $user) => $user->role?->slug === Role::CREATOR || in_array(Str::lower($user->email), $emails, true));
+        foreach ($extra as $user) {
+            DB::table('users')->where('id', $user->id)->delete();
+            $this->notes[] = "Account removed (not in the old portal): {$user->name}.";
+        }
+
+        DB::table('suppliers')->whereNotIn('name', $this->old->table('suppliers')->pluck('name')->all())->delete();
+        DB::table('airlines')->whereNotIn('code', $this->old->table('airlines')->pluck('code')->map(fn ($code) => $this->clip($code, 10))->all())->delete();
     }
 
     private function importUsers(UserService $userService, User $creator): void
@@ -300,8 +363,9 @@ class ImportLegacyData extends Command
         $oneWay = $old->flight_type === 'One-Way';
         $withStop = $old->stop_over === 'Indirect';
         $segments = trim((string) $old->airline_segments);
-        if ((int) $old->baggage > 0) {
-            $segments = trim($segments."\nBaggage: ".$old->baggage.' '.Str::plural('piece', (int) $old->baggage));
+        $baggage = (int) $old->baggage > 0 ? $old->baggage.' '.Str::plural('piece', (int) $old->baggage) : null;
+        if ($baggage !== null) {
+            $segments = trim($segments."\nBaggage: ".$baggage);
         }
         $updatedAt = $this->utc($old->updated_at) ?? $this->utc($old->created_at);
         $stage = in_array($old->booking_stage, ['booking', 'issued', 'clear'], true) ? $old->booking_stage : 'booking';
@@ -329,6 +393,8 @@ class ImportLegacyData extends Command
             'passengers_count' => max(1, $rows->count() ?: (int) $old->no_passengers),
             'flight_details' => $old->flight_details,
             'airline_segments' => $segments !== '' ? $segments : null,
+            // Printed on the invoice. Left alone when the old portal had none, so a value typed here stays.
+            ...($baggage !== null ? ['baggage' => $baggage] : []),
             'supplier_cost_amount' => $cost,
             'supplier_cost_currency' => 'GBP',
             'exchange_rate_used' => 1,
@@ -619,13 +685,25 @@ class ImportLegacyData extends Command
                 ]))) ?: null,
             ]);
 
-            DB::table('inquiries')->insert([
+            $message = 'Flight inquiry: '.implode(' · ', $parts);
+            $inquiryId = DB::table('inquiries')->insertGetId([
                 'name' => $old->name, 'email' => $old->email ?: null, 'phone' => $this->clip($old->phone, 40),
-                'message' => 'Flight inquiry: '.implode(' · ', $parts), 'source_url' => null, 'status' => 'new',
+                'message' => $message, 'source_url' => null, 'status' => 'intake',
+                'inquiry_date' => $day, 'departure' => $this->clip($old->departure, 120), 'destination' => $this->clip($old->destination, 120),
+                'departure_date' => $this->inquiryDate($old->checkindate), 'return_date' => $this->inquiryDate($old->checkoutdate),
                 'created_at' => $createdAt, 'updated_at' => $this->utc($old->updated_at),
             ]);
+            DB::table('inquiry_notes')->insert(['inquiry_id' => $inquiryId, 'user_id' => null, 'body' => $message, 'created_at' => $createdAt, 'updated_at' => $createdAt]);
             $this->bump('inquiries');
         }
+    }
+
+    /**
+     * The website sent dates as text; anything that is not a date is left empty.
+     */
+    private function inquiryDate(mixed $value): ?string
+    {
+        return is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}/', $value) ? substr($value, 0, 10) : null;
     }
 
     private function importLogins(): void
@@ -677,6 +755,11 @@ class ImportLegacyData extends Command
      */
     private function editedHere(string $kind, int $id): bool
     {
+        // After --fresh the old portal is the only source.
+        if ($this->option('fresh')) {
+            return false;
+        }
+
         // A note added here is no conflict; anything else done on the booking (edit, payment, stage move) is.
         return AuditLog::query()
             ->when(

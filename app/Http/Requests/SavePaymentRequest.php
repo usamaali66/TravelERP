@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Currency;
+use App\Services\Documents\DocumentService;
 use App\Support\Lookup;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -28,6 +29,7 @@ class SavePaymentRequest extends FormRequest
             'source' => ['required', Rule::in(Lookup::keys('payment_sources'))],
             'reference' => ['nullable', 'string', 'max:120'],
             'note' => ['nullable', 'string', 'max:500'],
+            'receipt_file' => ['nullable', ...DocumentService::receiptFileRules()],
         ];
     }
 
@@ -36,6 +38,6 @@ class SavePaymentRequest extends FormRequest
      */
     public function attributes(): array
     {
-        return ['paid_at' => 'payment date'];
+        return ['paid_at' => 'payment date', 'receipt_file' => 'receipt'];
     }
 }

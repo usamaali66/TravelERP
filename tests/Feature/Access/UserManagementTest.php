@@ -151,7 +151,7 @@ test('the last creator cannot be demoted, deactivated or deleted', function () {
     // The seeded Creator is the only one. The attempt comes from another admin who has every user switch.
     $only = creator();
     $admin = actingAsRole('team-manager');
-    $admin->role->permissions()->where('feature_key', 'user')->update(['can_create' => true, 'can_edit' => true, 'can_update' => true, 'can_delete' => true]);
+    $admin->role->permissions()->where('feature_key', 'user')->update(['can_create' => true, 'can_edit' => true, 'can_update' => true, 'can_delete' => true, 'scope' => 'all']);
     app(PermissionService::class)->forget($admin->role_id);
 
     $this->put(route('people.users.update', $only->id), validUserInput([

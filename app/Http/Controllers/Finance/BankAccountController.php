@@ -35,7 +35,7 @@ class BankAccountController extends ResourceController
 
     protected function query(Request $request): Builder
     {
-        return BankAccount::query()->withCount('lines');
+        return BankAccount::query()->withCount('lines')->withTotals();
     }
 
     protected function columns(): array
@@ -46,6 +46,7 @@ class BankAccountController extends ResourceController
             ['key' => 'currency', 'label' => 'Currency'],
             ['key' => 'last4', 'label' => 'Last 4', 'value' => fn (BankAccount $a): string => $a->last4 ? '••'.$a->last4 : '—'],
             ['key' => 'lines_count', 'label' => 'Statement lines', 'sort' => true],
+            ['key' => 'balance', 'label' => 'Balance', 'value' => fn (BankAccount $a): string => money($a->balance(), $a->currency)],
             ['key' => 'is_active', 'label' => 'Status', 'type' => 'active'],
         ];
     }
@@ -57,6 +58,7 @@ class BankAccountController extends ResourceController
             ['name' => 'bank', 'label' => 'Bank'],
             ['name' => 'currency', 'label' => 'Currency', 'type' => 'select', 'required' => true, 'placeholder' => false, 'default' => 'GBP', 'options' => array_combine(Currency::codes(), Currency::codes())],
             ['name' => 'last4', 'label' => 'Last 4 digits', 'attributes' => ['maxlength' => 4, 'inputmode' => 'numeric']],
+            ['name' => 'opening_balance', 'label' => 'Opening balance', 'type' => 'number', 'default' => '0', 'attributes' => ['step' => '0.01'], 'hint' => 'What was in the account before its first statement line here.'],
             ['name' => 'is_active', 'label' => 'Active', 'type' => 'checkbox', 'default' => true, 'full' => true],
         ];
     }
@@ -64,6 +66,7 @@ class BankAccountController extends ResourceController
     protected function prepare(array $data, ?Model $record): array
     {
         $data['is_active'] = (bool) ($data['is_active'] ?? false);
+        $data['opening_balance'] = $data['opening_balance'] ?? 0;
 
         return $data;
     }

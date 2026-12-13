@@ -2,7 +2,11 @@
 @section('title', 'Inquiries')
 
 @section('content')
-    <x-page-header title="Inquiries" :crumbs="['Inquiries' => null]" />
+    <x-page-header title="Inquiries" :crumbs="['Inquiries' => null]">
+        @perm('inquiry', 'create')
+            <x-button icon="plus" :href="route('sales.inquiries.create')">Add inquiry</x-button>
+        @endperm
+    </x-page-header>
 
     <nav class="button-strip" aria-label="Inquiry lists">
         @foreach ($filters as $key => $label)
@@ -11,29 +15,41 @@
     </nav>
 
     <x-card :flush="true" class="c-resource">
-        <x-filters placeholder="Name, e-mail, phone or message…" :reset="route('sales.inquiries.index', ['filter' => $filter])">
-            <label class="c-filter"><span>Status</span>
-                <select name="status"><option value="">All statuses</option>
+        <x-filters placeholder="Client, mobile, e-mail, route or notes…" :reset="route('sales.inquiries.index', ['filter' => $filter])">
+            <label class="c-filter"><span>Stage</span>
+                <select name="status"><option value="">All stages</option>
                     @foreach (\App\Enums\InquiryStatus::cases() as $status)<option value="{{ $status->value }}" @selected(request('status') === $status->value)>{{ $status->label() }}</option>@endforeach
                 </select>
             </label>
+            <label class="c-filter"><span>From</span><input type="date" name="from" value="{{ request('from') }}"></label>
+            <label class="c-filter"><span>To</span><input type="date" name="to" value="{{ request('to') }}"></label>
         </x-filters>
 
-        <x-table :rows="$rows" empty="No inquiries here" emptyText="Enquiries from the website arrive here automatically." minWidth="880">
+        <x-table :rows="$rows" empty="No inquiries here" emptyText="Add an inquiry, or wait for one from the website." minWidth="1040" class="dense-table inquiry-table">
             <x-slot:head>
-                <x-th>Received</x-th><x-th>Name</x-th><x-th>Contact</x-th><x-th>Message</x-th><x-th>Assigned to</x-th><x-th>Status</x-th><x-th><span class="sr-only">Actions</span></x-th>
+                <x-th>Date</x-th><x-th>Client name</x-th><x-th>Mobile number</x-th><x-th>Departure</x-th><x-th>Destination</x-th><x-th>Departure date</x-th><x-th>Return date</x-th><x-th>Assigned to</x-th><x-th>Stage</x-th><x-th><span class="sr-only">Actions</span></x-th>
             </x-slot:head>
             @foreach ($rows as $inquiry)
                 <tr @class(['row-new' => $inquiry->created_at->gt(now()->subMinutes(30))])>
-                    <td class="nowrap muted">{{ fmt_datetime($inquiry->created_at) }}</td>
-                    <td><a class="table-link" href="{{ route('sales.inquiries.show', $inquiry->id) }}">{{ $inquiry->name }}</a></td>
-                    <td>{{ $inquiry->email }}<small class="c-cell-note">{{ $inquiry->phone }}</small></td>
-                    <td class="muted">{{ \Illuminate\Support\Str::limit((string) $inquiry->message, 70) }}</td>
+                    <td class="nowrap muted">{{ fmt_date($inquiry->inquiry_date) }}</td>
+                    <td>
+                        <a class="table-link" href="{{ route('sales.inquiries.show', $inquiry->id) }}">{{ $inquiry->name }}</a>@if ($inquiry->email)<small class="c-cell-note">{{ $inquiry->email }}</small>@endif
+                        @if ($note = $inquiry->latestNote)
+                            <small class="c-cell-note is-note" title="{{ $note->body }}"><x-icon name="note" /> {{ $note->author?->name ?? 'Website' }}, {{ fmt_date($note->created_at) }}: {{ str($note->body)->limit(40) }}</small>
+                        @else
+                            <small class="c-cell-note is-empty"><x-icon name="note" /> No notes yet</small>
+                        @endif
+                    </td>
+                    <td class="nowrap">{{ $inquiry->phone ?: '—' }}</td>
+                    <td>{{ $inquiry->departure ?: '—' }}</td>
+                    <td>{{ $inquiry->destination ?: '—' }}</td>
+                    <td class="nowrap">{{ fmt_date($inquiry->departure_date) }}</td>
+                    <td class="nowrap">{{ fmt_date($inquiry->return_date) }}</td>
                     <td>{{ $inquiry->assignee?->name ?? 'Unassigned' }}</td>
                     <td><x-badge :status="$inquiry->status->badge()">{{ $inquiry->status->label() }}</x-badge></td>
                     <td><div class="c-row-actions">
                         <a class="secondary-button" href="{{ route('sales.inquiries.show', $inquiry->id) }}">View</a>
-                        @perm('inquiry', 'edit')<a class="secondary-button" href="{{ route('sales.inquiries.edit', $inquiry->id) }}">{{ $inquiry->assigned_to ? 'Update' : 'Assign' }}</a>@endperm
+                        @perm('inquiry', 'edit')<a class="secondary-button" href="{{ route('sales.inquiries.edit', $inquiry->id) }}">{{ $inquiry->assigned_to ? 'Edit' : 'Assign' }}</a>@endperm
                         @if ($inquiry->status->isOpen() && auth()->user()->canDo('booking', 'create'))
                             <a class="secondary-button" href="{{ route('sales.bookings.create', ['inquiry' => $inquiry->id]) }}">Book</a>
                         @endif

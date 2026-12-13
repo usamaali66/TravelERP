@@ -2,6 +2,7 @@
 
 namespace App\Services\Performance;
 
+use App\Enums\BookingStage;
 use App\Models\AgentTarget;
 use App\Models\Booking;
 use App\Models\User;
@@ -41,7 +42,8 @@ class TargetService
 
         $target = $this->inForce($user->id, $month->copy()->endOfMonth());
 
-        $bookings = Booking::query()->where('created_by', $user->id)->whereBetween('created_at', [$from, $to]);
+        $bookings = Booking::query()->where('created_by', $user->id)->whereBetween('issued_at', [$from, $to])
+            ->where('stage', BookingStage::Issued->value);
         $profit = Money::round((string) (clone $bookings)->sum('profit'));
         $count = (clone $bookings)->count();
 

@@ -2,6 +2,25 @@
 
 All notable changes. When the client asks for a change: follow `docs/ADJUSTING.md`, add a test, update `docs/REQUIREMENTS.md` and add a line here.
 
+## Client changes — 2026-12-12
+
+- **Inquiries:** "Add inquiry" button and form; stages are now Intake, Engaged, Converted (old Closed inquiries became Engaged).
+- **Bookings:** new list columns and search in the same order; View button removed (the invoice number opens the booking); Duplicate, stage move, Note, Payments, Assign file and Delete moved to the booking and its edit form; notes are yellow; baggage field; Agent column and agent filter in the search row.
+- **Customer invoice:** own design with logo, on screen and as PDF (the logo is redrawn as a sharp vector file, `public/assets/img/company-logo.svg`, and used on every PDF). Supplier cost and profit are never shown. The Booking Terms & Conditions are printed in full and can be edited in Settings.
+- **Payments:** Delete works with one click (it needed a press-and-hold before); receipt PDF redesigned with logo; "How it works" on the payment request page.
+- **Flight reminders:** e-mailed to the agent of the file as well as to the customer.
+- **Drafts:** "New draft" button on the drafts page; the date-change draft writes the customer's confirmation letter; internal notes no longer go to the customer.
+- **Payroll:** month profit counts the files moved to Issued in that month; salary slip with logo and original name; fines come off My salary straight away; agents download their own slip.
+- **Supplier ledger:** weekly ticket costs per consolidator, costs added by hand, and "Mark as paid".
+- **Teams:** the user form has a **Manager** field that puts a person in a Team Manager's team; the users list shows and filters by manager. A Team Manager now sees only their team (bookings, inquiries, salary slips, leaves, fines) and adds fines, leaves and targets for them; company penalties stay with the Creator.
+- **Documents and receipts:** documents are stored on Cloudinary (existing files moved with `php artisan documents:move-to-cloudinary`); a payment takes a receipt file as PDF, Word or any image, opened from the payment row.
+- **Inquiry notes:** inquiries have notes like bookings (add a note, author and date, newest first); the latest shows in yellow under the client name on the inquiry and in the list. Existing comments became each inquiry's first note.
+- **Supplier ledger:** every unpaid ticket has its own Mark as paid button (weekly page and supplier statement), and every ledger table has a From / To date filter.
+- **Bank balances:** each bank shows what it holds (opening balance, set on the account, plus money in less money out) with a total per currency; **Withdraw money** records withdrawals by hand.
+- **Instant Discord alerts:** sign-in and sign-out, late marks, fines, leave, new leads, new files and assignments are posted as soon as they happen, without a queue worker or cron job.
+- **Invoice baggage:** the invoice prints the booking's Baggage field and no longer says "As per ticket"; imported bookings had their baggage copied into that field.
+- **Production data only:** the demo seeder is removed, and `legacy:import --fresh` clears everything recorded in the app before importing the old portal.
+
 ## 1.0.0 — 2026-11-18
 
 First complete release, built in phases (one commit each).

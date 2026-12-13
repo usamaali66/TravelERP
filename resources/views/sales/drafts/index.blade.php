@@ -3,12 +3,13 @@
 
 @section('content')
     <x-page-header title="Booking drafts" :crumbs="['Booking drafts' => null]">
+        @perm('booking_draft', 'create')
+            <x-button icon="plus" :href="route('sales.drafts.create')">New draft</x-button>
+        @endperm
         @perm('draft_type', 'view')
             <x-button variant="secondary" icon="layers" :href="route('sales.draft-types.index')">Draft types</x-button>
         @endperm
     </x-page-header>
-
-    <div class="alert alert-info mb"><x-icon name="info" /><span>Create a draft from a booking's <strong>Drafts</strong> tab. All drafts of all bookings are listed here.</span></div>
 
     <x-card :flush="true" class="c-resource">
         <x-filters placeholder="Draft no, invoice or customer…" :reset="route('sales.drafts.index')">
@@ -33,7 +34,7 @@
             <label class="c-filter"><span>To</span><input type="date" name="to" value="{{ request('to') }}"></label>
         </x-filters>
 
-        <x-table :rows="$rows" empty="No drafts yet" emptyText="Date-change and e-ticket drafts created from bookings appear here." minWidth="900">
+        <x-table :rows="$rows" empty="No drafts yet" emptyText="Press New draft, choose the booking and the type, and the draft is filled in from the booking." minWidth="900">
             <x-slot:head>
                 <x-th sort="draft_no">Draft</x-th><x-th>Type</x-th><x-th>Booking</x-th><x-th>Customer</x-th><x-th>Agent</x-th>
                 <x-th sort="status">Status</x-th><x-th sort="updated_at">Last change</x-th><x-th><span class="sr-only">Actions</span></x-th>

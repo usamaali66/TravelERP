@@ -50,6 +50,12 @@ class CloudinaryDocumentStorage implements DocumentStorage
             $url = (string) $asset->deliveryType('authenticated')->signUrl()->toUrl();
             $response = Http::timeout(20)->get($url);
 
+            // Cloudinary refuses to deliver PDF and ZIP files unless the account allows it (Settings > Security);
+            // the signed download through the API is not affected, so fall back to it.
+            if (! $response->successful()) {
+                $response = Http::timeout(30)->get($this->client->uploadApi()->privateDownloadUrl($path, '', ['resource_type' => $resourceType, 'type' => 'authenticated']));
+            }
+
             return $response->successful() ? $response->body() : null;
         } catch (Throwable $e) {
             report($e);

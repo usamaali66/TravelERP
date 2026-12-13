@@ -32,6 +32,9 @@ Route::get('bookings/badge', [BookingController::class, 'badge'])->name('booking
 Route::crud('bookings', BookingController::class, ['only' => [...$standard, 'show']]);
 Route::post('bookings/{id}/duplicate', [BookingController::class, 'duplicate'])->whereNumber('id')->name('bookings.duplicate');
 Route::post('bookings/{id}/stage', [BookingController::class, 'stage'])->whereNumber('id')->name('bookings.stage');
+Route::post('bookings/{id}/assign', [BookingController::class, 'assign'])->whereNumber('id')->name('bookings.assign');
+Route::get('bookings/{id}/invoice', [BookingController::class, 'invoice'])->whereNumber('id')->name('bookings.invoice');
+Route::get('bookings/{id}/invoice/pdf', [BookingController::class, 'invoicePdf'])->whereNumber('id')->name('bookings.invoice-pdf');
 Route::post('bookings/{id}/notes', [BookingController::class, 'notes'])->whereNumber('id')->name('bookings.notes');
 
 // Payments (allowed in any stage)
@@ -68,8 +71,9 @@ Route::get('drafts/{id}/print', [DraftController::class, 'print'])->whereNumber(
 Route::post('drafts/{id}/email', [DraftController::class, 'email'])->whereNumber('id')->name('drafts.email');
 Route::crud('draft-types', DraftTypeController::class);
 
-// Inquiries (created only by the public API) and follow-ups
-Route::crud('inquiries', InquiryController::class, ['only' => ['index', 'show', 'edit', 'update', 'delete', 'destroy']]);
+// Inquiries (from the website or added by staff) and follow-ups
+Route::crud('inquiries', InquiryController::class, ['only' => ['index', 'create', 'store', 'show', 'edit', 'update', 'delete', 'destroy']]);
+Route::post('inquiries/{id}/notes', [InquiryController::class, 'notes'])->whereNumber('id')->name('inquiries.notes');
 Route::crud('followups', FollowUpController::class);
 Route::post('followups/{id}/complete', [FollowUpController::class, 'complete'])->whereNumber('id')->name('followups.complete');
 

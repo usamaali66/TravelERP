@@ -20,6 +20,7 @@ class BankStatementLine extends BaseModel
         return [
             'line_date' => 'date',
             'amount' => 'decimal:2',
+            'is_withdrawal' => 'boolean',
             'status' => BankLineStatus::class,
             'matched_at' => 'datetime',
         ];

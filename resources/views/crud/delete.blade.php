@@ -7,7 +7,7 @@
         :crumbs="[$plural => $indexUrl ?? route($routeBase.'.index'), 'Delete' => null]" />
 
     <x-confirm-delete
-        :title="'Delete '.data_get($record, $titleAttribute).'?'"
+        :title="'Delete '.(data_get($record, $titleAttribute) ?: 'this '.\Illuminate\Support\Str::lower($singular)).'?'"
         :what="'This '.\Illuminate\Support\Str::lower($singular).' will be removed.'"
         :action="route($routeBase.'.destroy', $record)"
         :cancel="$cancelUrl ?? route($routeBase.'.index')"

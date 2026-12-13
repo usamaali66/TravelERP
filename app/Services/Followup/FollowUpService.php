@@ -114,6 +114,8 @@ class FollowUpService
                             $followUp->type->label().' for '.$followUp->subject().' was due '.fmt_datetime($followUp->scheduled_at).' ('.$followUp->assignee?->name.').',
                             route('sales.followups.edit', $followUp->id),
                             ['follow_up_id' => $followUp->id],
+                            // One Discord post per follow-up (it names the agent), not one per recipient.
+                            postToDiscord: $recipient->id === $recipients->first()->id,
                         ));
                     }
                     $followUp->forceFill(['overdue_notified_at' => now()])->saveQuietly();

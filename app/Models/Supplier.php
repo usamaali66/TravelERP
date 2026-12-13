@@ -30,6 +30,12 @@ class Supplier extends BaseModel
         return $this->hasMany(SupplierPayment::class);
     }
 
+    /** @return HasMany<SupplierCost, $this> */
+    public function costs(): HasMany
+    {
+        return $this->hasMany(SupplierCost::class);
+    }
+
     /** @return HasMany<SupplierAdjustment, $this> */
     public function adjustments(): HasMany
     {

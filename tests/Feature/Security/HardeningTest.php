@@ -56,7 +56,7 @@ test('the migrations create every table of the data model', function () {
         'attendances', 'leaves', 'leave_days', 'leave_balances', 'holiday_allowances', 'holiday_entries',
         'restriction_rules', 'penalties', 'security_deposits', 'security_deposit_entries', 'advances', 'advance_repayments',
         'salaries', 'salary_lines', 'currencies', 'exchange_rates', 'supplier_payments', 'supplier_payment_booking',
-        'supplier_adjustments', 'bank_accounts', 'bank_statement_imports', 'bank_statement_lines',
+        'supplier_costs', 'supplier_adjustments', 'bank_accounts', 'bank_statement_imports', 'bank_statement_lines',
         'jobs', 'failed_jobs', 'cache', 'sessions',
     ];
 

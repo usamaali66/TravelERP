@@ -7,6 +7,7 @@ use App\Models\Leave;
 use App\Models\LeaveBalance;
 use App\Models\LeaveDay;
 use App\Models\User;
+use App\Services\Notifications\DiscordAlerts;
 use App\Support\Settings;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +19,8 @@ use Illuminate\Validation\ValidationException;
  */
 class LeaveService
 {
+    public function __construct(private readonly DiscordAlerts $discord) {}
+
     public function apply(User $user, string $from, string $to, ?string $reason, User $actor): Leave
     {
         $start = Carbon::parse($from)->startOfDay();
@@ -51,8 +54,10 @@ class LeaveService
             ]);
 
             $this->allocate($leave);
+            $leave = $leave->fresh('days');
+            $this->discord->leaveApplied($leave);
 
-            return $leave->fresh('days');
+            return $leave;
         });
     }
 
@@ -118,6 +123,7 @@ class LeaveService
                 $this->release($leave);
             }
             $leave->update(['status' => $status, 'decided_by' => $actor->id, 'decided_at' => now()]);
+            $this->discord->leaveDecided($leave, $actor);
 
             return $leave;
         });

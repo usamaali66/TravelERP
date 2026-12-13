@@ -36,13 +36,14 @@
                 <dl class="c-details">
                     <div><dt>Department</dt><dd>{{ $user->department?->name ?? '—' }}</dd></div>
                     <div><dt>Designation</dt><dd>{{ $user->designation?->name ?? '—' }}</dd></div>
-                    <div><dt>Reports to</dt><dd>{{ $user->manager?->name ?? '—' }}</dd></div>
+                    <div><dt>Manager</dt><dd>{{ $user->manager?->name ?? '—' }}</dd></div>
                     <div><dt>Joining date</dt><dd>{{ fmt_date($user->joining_date) }}</dd></div>
                     <div><dt>Vehicle</dt><dd>{{ $user->vehicle ?: '—' }}</dd></div>
                     <div><dt>Discord user</dt><dd>{{ $user->discord_user ?: '—' }}</dd></div>
                 </dl>
                 <h3>Personal</h3>
                 <dl class="c-details">
+                    <div><dt>Original name</dt><dd>{{ $user->legal_name ?: '—' }}</dd></div>
                     <div><dt>ID number</dt><dd>{{ $user->id_number ?: '—' }}</dd></div>
                     <div><dt>Phone</dt><dd>{{ $user->phone ?: '—' }}</dd></div>
                     <div><dt>Current address</dt><dd>{{ $user->address_current ?: '—' }}</dd></div>

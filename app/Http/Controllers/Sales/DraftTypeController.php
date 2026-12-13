@@ -32,7 +32,7 @@ class DraftTypeController extends ResourceController
 
     protected array $sortable = ['name', 'drafts_count', 'created_at'];
 
-    protected string $formHelp = 'One field per line: key | Label | type | required. Types: text, textarea, date, number, select, file. For a select add the choices after the type, separated by commas: status | Status | select:Yes,No | required';
+    protected string $formHelp = 'One field per line: key | Label | type | required. Types: text, textarea, date, number, select, file. For a select add the choices after the type, separated by commas: status | Status | select:Yes,No | required. For a ready-written letter add template: and the text at the end; {lead_passenger}, {customer}, {eticket_numbers}, {invoice_no}, {pnr}, {route}, {new_travel_dates} and any field key in curly brackets are filled in.';
 
     protected function query(Request $request): Builder
     {
@@ -95,6 +95,9 @@ class DraftTypeController extends ResourceController
             }
             if (! empty($field['prefill'])) {
                 $parts[] = 'prefill:'.$field['prefill'];
+            }
+            if (! empty($field['template'])) {
+                $parts[] = 'template:'.$field['template'];
             }
 
             return implode(' | ', $parts);

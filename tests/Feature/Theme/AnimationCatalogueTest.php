@@ -52,16 +52,15 @@ dataset('animation catalogue', [
     ]],
     'ANI-10 tables' => ['ANI-10', 'people.departments.index', [
         'resources/views/components/table.blade.php' => ['stagger-rows'],
-        'public/assets/app/animations.css' => ['.sort-icon', '.skeleton::after', '.c-status.is-swap'],
-        'public/assets/app/app.js' => ['skeleton', "'is-swap'"],
+        'public/assets/app/animations.css' => ['.sort-icon', '.skeleton::after'],
+        'public/assets/app/app.js' => ['skeleton'],
     ]],
     'ANI-11 scroll reveal and parallax' => ['ANI-11', 'dashboard', [
         'public/assets/app/animations.js' => ['IntersectionObserver', 'data-parallax'],
         'resources/views/components/scenes/hero.blade.php' => ['data-parallax'],
     ]],
     'ANI-12 confirm delete' => ['ANI-12', 'people.departments.index', [
-        'resources/views/components/confirm-delete.blade.php' => ['confirm-icon', 'hold-button'],
-        'public/assets/app/app.js' => ['.hold-button'],
+        'resources/views/components/confirm-delete.blade.php' => ['confirm-icon'],
     ]],
     'ANI-13 scenes on errors and empty states' => ['ANI-13', 'people.departments.index', [
         'resources/views/errors/layout.blade.php' => ['x-scenes.error'],
@@ -101,7 +100,7 @@ dataset('animation catalogue', [
     // Sales area
     'ANI-22 stage pipeline' => ['ANI-22', 'booking', [
         'resources/views/sales/bookings/show.blade.php' => ['gate-plane', 'data-stage-form'],
-        'resources/views/sales/bookings/index.blade.php' => ['data-stage-inline'],
+        'resources/views/sales/bookings/actions.blade.php' => ['data-stage-form'],
     ]],
     'ANI-23 booking form' => ['ANI-23', 'sales.bookings.create', [
         'public/assets/app/booking-form.js' => ["'expand-in'", 'anim.tick(', "'data-draw'"],
@@ -111,7 +110,6 @@ dataset('animation catalogue', [
         'public/assets/app/animations.css' => ['yf-stamp'],
     ]],
     'ANI-25 duplicate clone' => ['ANI-25', 'sales.bookings.index', [
-        'resources/views/sales/bookings/index.blade.php' => ['YF.anim.ghost'],
         'resources/views/sales/bookings/show.blade.php' => ['YF.anim.ghost'],
     ]],
     'ANI-26 boarding pass' => ['ANI-26', 'booking', [

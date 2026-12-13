@@ -13,6 +13,31 @@
 
 $all = ['view', 'create', 'edit', 'update', 'delete'];
 
+// Printed on the customer's invoice. A line starting with "## " is a heading; every other line is a paragraph.
+$invoiceTerms = <<<'TERMS'
+Please read these carefully as the person making this booking (either for themselves or for any other passenger) accepts all the below terms and conditions.
+## Deposits and Tickets Are Neither Refundable Nor Changeable
+(Terms & Conditions May Apply). Unless specified, all the deposits paid and tickets purchased/issued are non-refundable in case of cancellation or no-show (failure to arrive at departure airport on time), and non-changeable before or after departure (date change is not permitted). Once flights are reserved, bookings/tickets are non-transferable to any other person, meaning that name changes are not permitted. Issued tickets are also not re-routable.
+## Advance Partial Payment
+If you are reserving the flight by making the advance partial payment (initial deposit), then please note that fare/taxes may increase at any time without prior notice. This means the price is not guaranteed unless the ticket is issued because the airline/consolidator has the right to increase the price due to any reason. In that case, we will not be liable, and the passenger has to pay the fare/tax difference. We always recommend you pay ASAP and get your ticket issued to avoid this situation. Furthermore, if you cancel your reservation for any reason, the paid deposit(s) will not be refunded.
+## Cancellation Charges Before Ticket Issuance
+Regardless of any reason, £75 per person will be charged if you cancel your reservation before ticket issuance. After issuance, all payments are non-refundable.
+## Checking All Flight Details & Passenger Name(s)
+It is your responsibility to check all the details are correct, i.e., passenger names (as they appear on the passport/travel documents), travel dates, transit time, origin & destination, stopover, baggage allowance, and other flight information. Once the ticket is issued, no changes can be made.
+## Passport, Visa and Immigration Requirements
+You are responsible for checking all these items like passport, visa (including transit visa), and other immigration requirements. You must consult with the relevant embassy/consulate well before departure time for up-to-date information, as requirements may change from time to time. We cannot accept any liability if you are refused entry onto the flight or into any country due to failure on your part to carry the correct passport, visa, or other documents required by any airline, authority, or country.
+## Reconfirming Return/Onward Flights
+It is your responsibility to reconfirm your flights at least 72 hours before your departure time, either with your travel agent or the relevant airline directly. The company will not be liable for any additional costs due to your failure to reconfirm your flights.
+## Insurance and Baggage Loss
+We recommend that you purchase travel insurance. It is your responsibility to ensure you have valid travel insurance that covers your needs and also to ensure that you have complied with all the health and vaccination requirements for the countries you are traveling to. Advice can be obtained from your GP or travel clinic. We do not accept any claim for lost/stolen/damaged baggage—you must contact the relevant airline directly.
+## Special Requests and Medical Problems
+If you have any special requests like meal preference, seat allocation, or wheelchair requests, please advise us at the time of ticket issuance. We will try our best to fulfill these by passing the request to the relevant airline, but we cannot guarantee it. Failure to meet any special request will not make us liable for any claim.
+## Very Important
+We do not accept responsibility for any financial loss if the airline fails to operate. Passengers will be solely responsible for that, so it is highly recommended that separate travel insurance be arranged to protect yourself.
+## Note
+We advise you to read our complete terms and conditions mentioned on our website.
+TERMS;
+
 return [
 
     /*
@@ -22,12 +47,15 @@ return [
     'settings' => [
         'company_name' => ['Your Flight Hub Ltd', 'string', 'Company', 'Company name'],
         'company_logo' => ['', 'image', 'Company', 'Company logo'],
-        'company_email' => ['', 'string', 'Company', 'Company e-mail'],
+        'company_email' => ['info@yourflighthub.co.uk', 'string', 'Company', 'Company e-mail'],
+        'company_phone' => ['', 'string', 'Company', 'Company phone (printed on documents)'],
+        'company_address' => ['Office No 17668, 182-184 High Street North, London, England, E6 2JA', 'string', 'Company', 'Company address (printed on documents)'],
         'timezone' => [env('APP_TIMEZONE', 'Asia/Karachi'), 'string', 'Company', 'Company time zone'],
         'base_currency' => ['GBP', 'string', 'Company', 'Base currency'],
         'bank_details_text' => ['', 'text', 'Company', 'Bank details printed in payment-request e-mails'],
 
         'invoice_prefix' => ['YFHL', 'string', 'Bookings', 'Invoice prefix'],
+        'invoice_terms' => [$invoiceTerms, 'text', 'Bookings', 'Terms and conditions printed on customer invoices'],
         'reminder_min_days' => ['1', 'int', 'Bookings', 'Flight reminder window: from (days)'],
         'reminder_max_days' => ['3', 'int', 'Bookings', 'Flight reminder window: to (days)'],
         'reminder_send_days' => ['3,1', 'string', 'Bookings', 'Days before departure to send reminders'],
@@ -67,7 +95,7 @@ return [
     'features' => [
         'dashboard' => ['Dashboard', 'General', ['view']],
 
-        'inquiry' => ['Inquiries', 'Flight sales', ['view', 'edit', 'update', 'delete']],
+        'inquiry' => ['Inquiries', 'Flight sales', $all],
         'followup' => ['Follow-ups', 'Flight sales', $all],
         'booking' => ['Bookings', 'Flight sales', $all],
         'payment' => ['Payments', 'Flight sales', $all],
@@ -108,20 +136,22 @@ return [
     */
     'roles' => [
         'creator' => ['Creator', 'all', []],
-        'team-manager' => ['Team Manager', 'all', [
-            'dashboard' => 'V', 'inquiry' => 'VEU', 'followup' => 'VCEU', 'booking' => 'VCEU', 'payment' => 'VCEU',
-            'document' => 'VCEU', 'booking_draft' => 'VCEU', 'customer' => 'VEU', 'performance' => 'V', 'target' => 'V',
+        // Works with the people under them (user form > Manager): sees their records, adds their fines, leaves and targets.
+        'team-manager' => ['Team Manager', 'team', [
+            'dashboard' => 'V', 'inquiry' => 'VCEU', 'followup' => 'VCEU', 'booking' => 'VCEU', 'payment' => 'VCEU',
+            'document' => 'VCEU', 'booking_draft' => 'VCEU', 'customer' => 'VEU', 'performance' => 'V', 'target' => 'VC',
             'supplier' => 'V', 'airline' => 'V', 'user' => 'V', 'department' => 'V', 'designation' => 'V',
-            'attendance' => 'V', 'leave' => 'VCEU', 'restriction' => 'V', 'my_salary' => 'V', 'team_salary' => 'V',
+            'attendance' => 'V', 'leave' => 'VCEU', 'restriction' => 'VC', 'advance' => 'V', 'salary' => 'V',
+            'my_salary' => 'V', 'team_salary' => 'V',
         ]],
         'team-leader' => ['Team Leader', 'team', [
-            'dashboard' => 'V', 'inquiry' => 'VEU', 'followup' => 'VCEU', 'booking' => 'VCEU', 'payment' => 'VCEU',
+            'dashboard' => 'V', 'inquiry' => 'VCEU', 'followup' => 'VCEU', 'booking' => 'VCEU', 'payment' => 'VCEU',
             'document' => 'VCEU', 'booking_draft' => 'VCEU', 'customer' => 'V', 'performance' => 'V', 'target' => 'V',
             'supplier' => 'V', 'airline' => 'V', 'user' => 'V',
             'attendance' => 'V', 'leave' => 'VCEU', 'restriction' => 'V', 'my_salary' => 'V', 'team_salary' => 'V',
         ]],
         'agent' => ['Agent', 'own', [
-            'dashboard' => 'V', 'inquiry' => 'VEU', 'followup' => 'VCEU', 'booking' => 'VCEU', 'payment' => 'VCEU',
+            'dashboard' => 'V', 'inquiry' => 'VCEU', 'followup' => 'VCEU', 'booking' => 'VCEU', 'payment' => 'VCEU',
             'document' => 'VCEU', 'booking_draft' => 'VCEU', 'customer' => 'V', 'performance' => 'V', 'target' => 'V',
             'supplier' => 'V', 'airline' => 'V',
             'attendance' => 'V', 'leave' => 'VC', 'restriction' => 'V', 'my_salary' => 'V',
@@ -187,7 +217,18 @@ return [
         'password' => env('ADMIN_PASSWORD'),
     ],
     'inquiry_api_key' => env('INQUIRY_API_KEY'),
+    'cron_key' => env('CRON_KEY'),
     'discord_webhook_url' => env('DISCORD_WEBHOOK_URL'),
+    // One webhook per Discord channel (App\Enums\DiscordChannel). Flight reminders and the daily sales report
+    // fall back to DISCORD_WEBHOOK_URL; any other channel left empty is only written to the log.
+    'discord_webhooks' => [
+        'flight_reminders' => env('DISCORD_WEBHOOK_FLIGHT_REMINDERS'),
+        'daily_sales_report' => env('DISCORD_WEBHOOK_DAILY_SALES_REPORT'),
+        'sales_team' => env('DISCORD_WEBHOOK_SALES_TEAM'),
+        'new_leads' => env('DISCORD_WEBHOOK_NEW_LEADS'),
+        'fines' => env('DISCORD_WEBHOOK_FINES'),
+        'attendance' => env('DISCORD_WEBHOOK_ATTENDANCE'),
+    ],
     'document_disk' => env('DOCUMENT_DISK', 'local'),
     'cloudinary_url' => env('CLOUDINARY_URL'),
 ];

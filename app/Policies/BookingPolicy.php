@@ -41,6 +41,15 @@ class BookingPolicy extends ScopedPolicy
         return $user->canDo('booking', 'edit') && $this->inScope($user, $booking);
     }
 
+    /**
+     * Giving the file to another agent needs Edit and scope; BookingService::assign() checks who it may go to.
+     * The stage lock does not block it: a file can change hands after it was issued.
+     */
+    public function assign(User $user, Booking $booking): bool
+    {
+        return $user->canDo('booking', 'edit') && $this->inScope($user, $booking);
+    }
+
     public function duplicate(User $user, Booking $booking): bool
     {
         return $user->canDo('booking', 'create') && $this->inScope($user, $booking);

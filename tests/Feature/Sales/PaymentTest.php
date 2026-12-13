@@ -3,10 +3,13 @@
 use App\Mail\PaymentReceiptMail;
 use App\Mail\PaymentRequestMail;
 use App\Models\Booking;
+use App\Models\Document;
 use App\Models\ExchangeRate;
 use App\Support\Settings;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 
 /*
 | Payments (9.5): sources, receipts, requests, recalculation. No payment API exists.
@@ -127,3 +130,70 @@ test('there is no payment provider client anywhere in the application', function
         ->and($code)->not->toContain('api.paypal')
         ->and($code)->not->toContain('paypal-sdk');
 })->group('PAY-06');
+
+test('a payment takes a receipt file as PDF, any image or Word, shown on the payment row', function (string $name, string $mime) {
+    $agent = actingAsRole('agent');
+    $booking = Booking::factory()->ownedBy($agent)->create(['sale_price' => '400.00', 'remaining' => '400.00']);
+
+    $this->post(route('sales.payments.store', $booking->id), paymentInput(['receipt_file' => UploadedFile::fake()->create($name, 40, $mime)]))
+        ->assertSessionHasNoErrors()->assertRedirect(route('sales.bookings.show', $booking->id).'#tab-payments');
+
+    $payment = $booking->payments()->firstOrFail();
+    $document = $payment->documents()->firstOrFail();
+    expect($document->category)->toBe('payment_receipt')
+        ->and($document->original_name)->toBe($name)
+        ->and($document->path)->toStartWith('yourflights/bookings/'.$booking->invoice_no.'/payments/payment_receipt/');
+    Storage::disk('local')->assertExists($document->path);
+
+    $route = str_starts_with($mime, 'image/') || $mime === 'application/pdf' ? 'sales.documents.preview' : 'sales.documents.show';
+    $this->get(route('sales.bookings.show', $booking->id))->assertOk()->assertSee(route($route, $document->id), false)->assertSee('>Receipt</a>', false);
+    $this->get(route($route, $document->id))->assertOk();
+})->with([
+    'pdf' => ['bank-slip.pdf', 'application/pdf'],
+    'png' => ['screenshot.png', 'image/png'],
+    'webp' => ['teya.webp', 'image/webp'],
+    'jpg' => ['photo.jpg', 'image/jpeg'],
+    'heic' => ['iphone.heic', 'image/heic'],
+    'docx' => ['receipt.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+    'doc' => ['receipt.doc', 'application/msword'],
+])->group('PAY-08');
+
+test('a receipt file that is not a PDF, image or Word file is refused', function () {
+    $agent = actingAsRole('agent');
+    $booking = Booking::factory()->ownedBy($agent)->create(['sale_price' => '400.00', 'remaining' => '400.00']);
+
+    $this->post(route('sales.payments.store', $booking->id), paymentInput(['receipt_file' => UploadedFile::fake()->create('script.exe', 10, 'application/x-msdownload')]))
+        ->assertSessionHasErrors('receipt_file');
+    $this->post(route('sales.payments.store', $booking->id), paymentInput(['receipt_file' => UploadedFile::fake()->create('notes.docx', 10, 'text/html')]))
+        ->assertSessionHasErrors('receipt_file');
+
+    expect($booking->payments()->count())->toBe(0)->and(Document::query()->count())->toBe(0);
+})->group('PAY-08', 'DOC-07');
+
+test('editing a payment with a new receipt replaces the file; deleting the payment removes its receipt', function () {
+    actingAsRole('creator');
+    $booking = Booking::factory()->create(['sale_price' => '400.00', 'remaining' => '400.00']);
+    $this->post(route('sales.payments.store', $booking->id), paymentInput(['receipt_file' => UploadedFile::fake()->image('first.png')]));
+    $payment = $booking->payments()->firstOrFail();
+    $oldPath = $payment->documents()->firstOrFail()->path;
+
+    $this->get(route('sales.payments.edit', $payment->id))->assertOk()->assertSee('Current: first.png');
+    $this->put(route('sales.payments.update', $payment->id), paymentInput(['receipt_file' => UploadedFile::fake()->create('second.pdf', 20, 'application/pdf')]))->assertSessionHasNoErrors();
+
+    expect($payment->documents()->count())->toBe(1)->and($payment->documents()->first()->original_name)->toBe('second.pdf');
+    Storage::disk('local')->assertMissing($oldPath);
+
+    $this->delete(route('sales.payments.destroy', $payment->id))->assertRedirect();
+    expect(Document::query()->count())->toBe(0)->and(Document::onlyTrashed()->count())->toBe(1);
+})->group('PAY-08');
+
+test('the documents panel takes Word and any image for payment receipts only', function () {
+    $agent = actingAsRole('agent');
+    $booking = Booking::factory()->ownedBy($agent)->create();
+    $word = fn () => UploadedFile::fake()->create('receipt.docx', 20, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+
+    $this->post(route('sales.documents.store', $booking->id), ['category' => 'passport', 'files' => [$word()]])->assertSessionHasErrors('files.0');
+    $this->post(route('sales.documents.store', $booking->id), ['category' => 'payment_receipt', 'files' => [$word(), UploadedFile::fake()->create('slip.heic', 20, 'image/heic')]])->assertSessionHasNoErrors();
+
+    expect($booking->documents()->where('category', 'payment_receipt')->count())->toBe(2);
+})->group('PAY-08');

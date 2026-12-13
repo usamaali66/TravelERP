@@ -4,17 +4,17 @@ namespace App\Http\Controllers\Sales;
 
 use App\Enums\InquiryStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\SaveInquiryRequest;
 use App\Models\AuditLog;
 use App\Models\Inquiry;
 use App\Services\Followup\InquiryService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Website inquiries (created only by the public API), newest first, with All / Unassigned / Mine.
+ * Inquiries from the website and those added by staff, newest first, with All / Unassigned / Mine.
  */
 class InquiryController extends Controller
 {
@@ -28,20 +28,35 @@ class InquiryController extends Controller
         $filter = array_key_exists((string) $request->query('filter'), self::FILTERS) ? (string) $request->query('filter') : 'all';
 
         $rows = Inquiry::query()->visibleTo($user)
-            ->with('assignee')
+            ->with(['assignee', 'latestNote.author'])
             ->withCount('followUps')
             ->when($filter === 'unassigned', fn (Builder $q) => $q->whereNull('assigned_to'))
             ->when($filter === 'mine', fn (Builder $q) => $q->where('assigned_to', $user->id))
             ->when(in_array($request->query('status'), array_column(InquiryStatus::cases(), 'value'), true), fn (Builder $q) => $q->where('status', $request->query('status')))
             ->when(trim((string) $request->query('q')) !== '', function (Builder $q) use ($request): void {
                 $like = '%'.trim((string) $request->query('q')).'%';
-                $q->where(fn (Builder $inner) => $inner->where('name', 'like', $like)->orWhere('email', 'like', $like)->orWhere('phone', 'like', $like)->orWhere('message', 'like', $like));
+                $q->where(fn (Builder $inner) => $inner->where('name', 'like', $like)->orWhere('email', 'like', $like)->orWhere('phone', 'like', $like)->orWhereHas('notes', fn (Builder $notes) => $notes->where('body', 'like', $like))
+                    ->orWhere('departure', 'like', $like)->orWhere('destination', 'like', $like));
             })
-            ->latest()
+            ->when($request->filled('from'), fn (Builder $q) => $q->whereDate('inquiry_date', '>=', (string) $request->query('from')))
+            ->when($request->filled('to'), fn (Builder $q) => $q->whereDate('inquiry_date', '<=', (string) $request->query('to')))
+            ->latest('inquiry_date')
             ->latest('id')
             ->paginate($this->perPage($request));
 
         return view('sales.inquiries.index', ['rows' => $rows, 'filter' => $filter, 'filters' => self::FILTERS]);
+    }
+
+    public function create(): View
+    {
+        return $this->form(new Inquiry(['inquiry_date' => company_today(), 'status' => InquiryStatus::Intake]));
+    }
+
+    public function store(SaveInquiryRequest $request): RedirectResponse
+    {
+        $inquiry = $this->inquiries->create($request->validated(), $this->user());
+
+        return $this->done('sales.inquiries.index', 'Inquiry for '.$inquiry->name.' added');
     }
 
     public function show(int $id): View
@@ -49,35 +64,35 @@ class InquiryController extends Controller
         $inquiry = $this->find($id);
 
         return view('sales.inquiries.show', [
-            'inquiry' => $inquiry->load(['assignee', 'assigner', 'convertedBooking', 'followUps.assignee']),
+            'inquiry' => $inquiry->load(['assignee', 'assigner', 'creator', 'convertedBooking', 'followUps.assignee', 'notes.author']),
             'history' => AuditLog::query()->where('auditable_type', $inquiry->getMorphClass())->where('auditable_id', $inquiry->id)->latest('id')->get(),
         ]);
     }
 
-    public function edit(int $id): View
+    /**
+     * Add a note to an inquiry. Anyone who can see the inquiry can add one, as on bookings.
+     */
+    public function notes(Request $request, int $id): RedirectResponse
     {
         $inquiry = $this->find($id);
+        $data = $request->validate(['body' => ['required', 'string', 'max:5000']]);
 
-        return view('sales.inquiries.edit', [
-            'inquiry' => $inquiry,
-            'assignable' => $this->inquiries->assignableUsers($this->user())->pluck('name', 'id'),
-        ]);
+        $inquiry->notes()->create(['body' => $data['body'], 'user_id' => $this->user()->id]);
+
+        return redirect()->to(route('sales.inquiries.show', $inquiry->id).'#inquiry-notes')->with('toast', ['type' => 'success', 'message' => 'Note added']);
     }
 
-    public function update(Request $request, int $id): RedirectResponse
+    public function edit(int $id): View
+    {
+        return $this->form($this->find($id));
+    }
+
+    public function update(SaveInquiryRequest $request, int $id): RedirectResponse
     {
         $inquiry = $this->find($id);
-        $data = $request->validate([
-            'status' => ['required', Rule::enum(InquiryStatus::class)],
-            'assigned_to' => ['nullable', 'integer', Rule::exists('users', 'id')->whereNull('deleted_at')],
-        ]);
-
-        if (! $request->has('assigned_to')) {
-            unset($data['assigned_to']);
-        }
 
         $previousAssignee = $inquiry->assigned_to;
-        $this->inquiries->update($inquiry, $data, $this->user());
+        $this->inquiries->update($inquiry, $request->validated(), $this->user());
         $response = $this->done('sales.inquiries.show', 'Inquiry updated', ['id' => $inquiry->id]);
 
         // The new assignee's avatar glides in on the next page.
@@ -95,7 +110,7 @@ class InquiryController extends Controller
         return view('crud.delete', [
             'routeBase' => 'sales.inquiries', 'singular' => 'Inquiry', 'plural' => 'Inquiries', 'titleAttribute' => 'name',
             'record' => $inquiry, 'blocked' => null,
-            'summary' => ['Name' => $inquiry->name, 'E-mail' => (string) $inquiry->email, 'Received' => fmt_datetime($inquiry->created_at), 'Status' => $inquiry->status->label()],
+            'summary' => ['Name' => $inquiry->name, 'E-mail' => (string) $inquiry->email, 'Date' => fmt_date($inquiry->inquiry_date), 'Stage' => $inquiry->status->label()],
         ]);
     }
 
@@ -104,6 +119,14 @@ class InquiryController extends Controller
         $this->find($id)->delete();
 
         return $this->done('sales.inquiries.index', 'Inquiry deleted');
+    }
+
+    private function form(Inquiry $inquiry): View
+    {
+        return view('sales.inquiries.form', [
+            'inquiry' => $inquiry,
+            'assignable' => $this->inquiries->assignableUsers($this->user())->pluck('name', 'id'),
+        ]);
     }
 
     private function find(int $id): Inquiry

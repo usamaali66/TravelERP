@@ -37,13 +37,14 @@ class UserController extends Controller
 
         $users = User::query()
             ->visibleTo($this->user())
-            ->with(['role', 'department', 'designation'])
+            ->with(['role', 'department', 'designation', 'manager'])
             ->when(trim((string) $request->query('q')) !== '', function (Builder $query) use ($request): void {
                 $like = '%'.str_replace(['%', '_'], ['\%', '\_'], trim((string) $request->query('q'))).'%';
                 $query->where(fn (Builder $inner) => $inner->where('name', 'like', $like)->orWhere('email', 'like', $like)->orWhere('phone', 'like', $like));
             })
             ->when($request->filled('role'), fn (Builder $query) => $query->where('role_id', (int) $request->query('role')))
             ->when($request->filled('department'), fn (Builder $query) => $query->where('department_id', (int) $request->query('department')))
+            ->when($request->filled('manager'), fn (Builder $query) => $query->where('reports_to_id', (int) $request->query('manager')))
             ->when(in_array($request->query('status'), ['active', 'inactive'], true), fn (Builder $query) => $query->where('is_active', $request->query('status') === 'active'))
             ->orderBy($sort, $direction)
             ->orderBy('id')
@@ -53,6 +54,7 @@ class UserController extends Controller
             'users' => $users,
             'roles' => Role::query()->orderBy('name')->pluck('name', 'id'),
             'departments' => Department::query()->orderBy('name')->pluck('name', 'id'),
+            'managers' => User::query()->visibleTo($this->user())->whereHas('reports')->orderBy('name')->pluck('name', 'id'),
         ]);
     }
 
@@ -198,9 +200,13 @@ class UserController extends Controller
                 ->pluck('name', 'id'),
             'departments' => Department::query()->orderBy('name')->pluck('name', 'id'),
             'designations' => Designation::query()->orderBy('name')->pluck('name', 'id'),
+            // People whose role works with a team (Team Manager, Team Leader or any role with scope "team"), plus the current manager.
             'managers' => User::query()
                 ->active()
                 ->with('role')
+                ->where(fn (Builder $query) => $query
+                    ->whereHas('role.permissions', fn (Builder $permission) => $permission->where('scope', 'team'))
+                    ->when($user->reports_to_id !== null, fn (Builder $current) => $current->orWhere('id', $user->reports_to_id)))
                 ->when($user->exists, fn (Builder $query) => $query->where('id', '!=', $user->id))
                 ->orderBy('name')
                 ->get()

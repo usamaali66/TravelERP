@@ -6,19 +6,22 @@ use App\Enums\AdjustmentDirection;
 use App\Models\Booking;
 use App\Models\Supplier;
 use App\Models\SupplierAdjustment;
+use App\Models\SupplierCost;
 use App\Models\SupplierPayment;
 use App\Models\User;
 use App\Services\Currency\RateService;
 use App\Support\Money;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Supplier ledger: how much is owed to each supplier and how much is left. Everything is derived
- * from bookings, supplier payments and adjustments, so it can never go stale.
+ * from bookings, typed ticket costs, supplier payments and adjustments, so it can never go stale.
  *
- *   balance = owed (supplier cost of live bookings) − paid ± adjustments
+ *   balance = owed (supplier cost of live bookings + typed ticket costs) − paid ± adjustments
  */
 class LedgerService
 {
@@ -29,15 +32,18 @@ class LedgerService
      *
      * @return Collection<int, array{supplier: Supplier, owed: string, paid: string, adjustments: string, balance: string, by_currency: array<string, string>}>
      */
-    public function summary(): Collection
+    public function summary(?string $from = null, ?string $to = null): Collection
     {
-        $owed = Booking::query()->selectRaw('supplier_id, sum(supplier_cost_gbp) as total')->groupBy('supplier_id')->pluck('total', 'supplier_id');
-        $paid = SupplierPayment::query()->selectRaw('supplier_id, sum(amount_gbp) as total')->groupBy('supplier_id')->pluck('total', 'supplier_id');
-        $up = SupplierAdjustment::query()->where('direction', AdjustmentDirection::Increase->value)->selectRaw('supplier_id, sum(amount_gbp) as total')->groupBy('supplier_id')->pluck('total', 'supplier_id');
-        $down = SupplierAdjustment::query()->where('direction', AdjustmentDirection::Decrease->value)->selectRaw('supplier_id, sum(amount_gbp) as total')->groupBy('supplier_id')->pluck('total', 'supplier_id');
+        $totals = fn (Builder $query, string $column): Collection => $query->selectRaw('supplier_id, sum('.$column.') as total')->groupBy('supplier_id')->pluck('total', 'supplier_id');
 
-        return Supplier::query()->orderBy('name')->get()->map(function (Supplier $supplier) use ($owed, $paid, $up, $down): array {
-            $o = (string) ($owed[$supplier->id] ?? 0);
+        $owed = $totals($this->bookingsBetween($from, $to), 'supplier_cost_gbp');
+        $typed = $totals($this->datedBetween(SupplierCost::query(), 'cost_date', $from, $to), 'amount_gbp');
+        $paid = $totals($this->datedBetween(SupplierPayment::query(), 'paid_on', $from, $to), 'amount_gbp');
+        $up = $totals($this->datedBetween(SupplierAdjustment::query()->where('direction', AdjustmentDirection::Increase->value), 'adjusted_on', $from, $to), 'amount_gbp');
+        $down = $totals($this->datedBetween(SupplierAdjustment::query()->where('direction', AdjustmentDirection::Decrease->value), 'adjusted_on', $from, $to), 'amount_gbp');
+
+        return Supplier::query()->orderBy('name')->get()->map(function (Supplier $supplier) use ($owed, $typed, $paid, $up, $down, $from, $to): array {
+            $o = Money::add($owed[$supplier->id] ?? 0, $typed[$supplier->id] ?? 0);
             $p = (string) ($paid[$supplier->id] ?? 0);
             $adjust = Money::sub($up[$supplier->id] ?? 0, $down[$supplier->id] ?? 0);
 
@@ -47,27 +53,55 @@ class LedgerService
                 'paid' => Money::round($p),
                 'adjustments' => Money::round($adjust),
                 'balance' => Money::round(Money::add(Money::sub($o, $p), $adjust)),
-                'by_currency' => $this->byCurrency($supplier),
+                'by_currency' => $this->byCurrency($supplier, $from, $to),
             ];
         })->sortByDesc(fn (array $row) => (float) $row['balance'])->values();
     }
 
     /**
-     * The balance in each original currency (bookings, payments and adjustments in that currency).
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    private function datedBetween(Builder $query, string $column, ?string $from, ?string $to): Builder
+    {
+        return $query
+            ->when($from, fn (Builder $q) => $q->whereDate($column, '>=', $from))
+            ->when($to, fn (Builder $q) => $q->whereDate($column, '<=', $to));
+    }
+
+    /**
+     * Bookings are dated by the day they were added, in the company's time zone, as on the statement.
+     *
+     * @return Builder<Booking>
+     */
+    private function bookingsBetween(?string $from, ?string $to): Builder
+    {
+        return Booking::query()
+            ->when($from, fn (Builder $q) => $q->where('created_at', '>=', Carbon::parse($from, company_tz())->startOfDay()->utc()))
+            ->when($to, fn (Builder $q) => $q->where('created_at', '<=', Carbon::parse($to, company_tz())->endOfDay()->utc()));
+    }
+
+    /**
+     * The balance in each original currency (bookings, ticket costs, payments and adjustments in that currency).
      *
      * @return array<string, string>
      */
-    public function byCurrency(Supplier $supplier): array
+    public function byCurrency(Supplier $supplier, ?string $from = null, ?string $to = null): array
     {
         $result = [];
 
-        foreach (Booking::query()->where('supplier_id', $supplier->id)->selectRaw('supplier_cost_currency as c, sum(supplier_cost_amount) as t')->groupBy('supplier_cost_currency')->toBase()->get() as $row) {
+        foreach ($this->bookingsBetween($from, $to)->where('supplier_id', $supplier->id)->selectRaw('supplier_cost_currency as c, sum(supplier_cost_amount) as t')->groupBy('supplier_cost_currency')->toBase()->get() as $row) {
             $result[$row->c] = Money::add($result[$row->c] ?? 0, $row->t);
         }
-        foreach (SupplierPayment::query()->where('supplier_id', $supplier->id)->selectRaw('currency as c, sum(amount) as t')->groupBy('currency')->toBase()->get() as $row) {
+        foreach ($this->datedBetween(SupplierCost::query(), 'cost_date', $from, $to)->where('supplier_id', $supplier->id)->selectRaw('currency as c, sum(amount) as t')->groupBy('currency')->toBase()->get() as $row) {
+            $result[$row->c] = Money::add($result[$row->c] ?? 0, $row->t);
+        }
+        foreach ($this->datedBetween(SupplierPayment::query(), 'paid_on', $from, $to)->where('supplier_id', $supplier->id)->selectRaw('currency as c, sum(amount) as t')->groupBy('currency')->toBase()->get() as $row) {
             $result[$row->c] = Money::sub($result[$row->c] ?? 0, $row->t);
         }
-        foreach (SupplierAdjustment::query()->where('supplier_id', $supplier->id)->get() as $adjustment) {
+        foreach ($this->datedBetween(SupplierAdjustment::query(), 'adjusted_on', $from, $to)->where('supplier_id', $supplier->id)->get() as $adjustment) {
             $result[$adjustment->currency] = $adjustment->direction === AdjustmentDirection::Increase
                 ? Money::add($result[$adjustment->currency] ?? 0, $adjustment->amount)
                 : Money::sub($result[$adjustment->currency] ?? 0, $adjustment->amount);
@@ -88,7 +122,7 @@ class LedgerService
 
         $entries = collect();
 
-        foreach (Booking::query()->where('supplier_id', $supplier->id)->get() as $booking) {
+        foreach (Booking::query()->where('supplier_id', $supplier->id)->with('supplierPayments')->get() as $booking) {
             $entries->push([
                 'date' => $booking->created_at->copy()->timezone(company_tz())->toDateString(),
                 'type' => 'Booking',
@@ -99,6 +133,25 @@ class LedgerService
                 'credit' => '0',
                 'booking_id' => $booking->id,
                 'sort' => 1,
+                'pay_key' => 'bookings',
+                'pay_id' => $booking->id,
+                'payment' => $booking->supplierPayments->first(),
+            ]);
+        }
+        foreach (SupplierCost::query()->where('supplier_id', $supplier->id)->with('payment')->get() as $cost) {
+            $entries->push([
+                'date' => $cost->cost_date->toDateString(),
+                'type' => 'Ticket cost',
+                'reference' => $cost->ticket_ref,
+                'description' => (string) $cost->description,
+                'original' => Money::format($cost->amount, $cost->currency),
+                'debit' => (string) $cost->amount_gbp,
+                'credit' => '0',
+                'booking_id' => null,
+                'sort' => 1,
+                'pay_key' => 'costs',
+                'pay_id' => $cost->id,
+                'payment' => $cost->payment,
             ]);
         }
         foreach (SupplierPayment::query()->where('supplier_id', $supplier->id)->get() as $payment) {

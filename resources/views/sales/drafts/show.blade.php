@@ -26,7 +26,7 @@
             </div>
             @include('sales.drafts.values', ['draft' => $draft])
             @if ($draft->notes)
-                <h3 class="mt">Notes</h3><p class="mt" style="white-space:pre-line">{{ $draft->notes }}</p>
+                <h3 class="mt">Internal notes</h3><p class="mt" style="white-space:pre-line">{{ $draft->notes }}</p>
             @endif
             @if ($draft->documents->isNotEmpty())
                 <h3 class="mt">Attachments</h3>

@@ -2,16 +2,18 @@
 
 namespace App\Services\Notifications;
 
+use App\Enums\DiscordChannel;
+
 /**
- * Posts a message to the company Discord channel.
+ * Posts a message to one of the company Discord channels.
  */
 interface DiscordNotifier
 {
-    /** True when a real webhook is configured (otherwise messages are only logged). */
-    public function isConfigured(): bool;
+    /** True when the channel has a webhook (otherwise its messages are only logged). */
+    public function isConfigured(DiscordChannel $channel): bool;
 
     /**
      * @return bool true when the message was delivered to Discord
      */
-    public function send(string $message): bool;
+    public function send(string $message, DiscordChannel $channel): bool;
 }

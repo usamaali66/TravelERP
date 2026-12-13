@@ -47,6 +47,7 @@ class SaveUserRequest extends FormRequest
             'photo' => ['nullable', 'file', 'mimetypes:image/jpeg,image/png,image/webp', 'max:2048'],
 
             // Personal
+            'legal_name' => ['nullable', 'string', 'max:150'],
             'id_number' => ['nullable', 'string', 'max:60'],
             'phone' => ['nullable', 'string', 'max:40'],
             'address_current' => ['nullable', 'string', 'max:255'],
@@ -100,7 +101,8 @@ class SaveUserRequest extends FormRequest
             'role_id' => 'role',
             'department_id' => 'department',
             'designation_id' => 'designation',
-            'reports_to_id' => 'reports to',
+            'reports_to_id' => 'manager',
+            'legal_name' => 'original name',
             'id_number' => 'ID number',
         ];
     }

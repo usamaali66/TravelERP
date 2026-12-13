@@ -20,7 +20,7 @@
                     @php($value = $draft->data[$field['key']] ?? null)
                     @switch($field['type'])
                         @case('textarea')
-                            <x-form.textarea :name="$name" :label="$field['label']" :value="$value" :required="! empty($field['required'])" :rows="4" />
+                            <x-form.textarea :name="$name" :label="$field['label']" :value="$value" :required="! empty($field['required'])" :rows="empty($field['template']) ? 4 : 7" :hint="empty($field['template']) ? null : 'Written from the booking. Words in {curly brackets} are filled in from the fields of this draft; you can change any of the text.'" />
                             @break
                         @case('date')
                             <x-form.date :name="$name" :label="$field['label']" :value="$value" :required="! empty($field['required'])" />

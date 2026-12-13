@@ -6,6 +6,7 @@
         <x-button variant="secondary" icon="chart" :href="route('finance.reconciliation.report')">Report</x-button>
         <x-button variant="secondary" icon="bank" :href="route('finance.bank-accounts.index')">Accounts</x-button>
         @perm('bank_reconciliation', 'create')
+            <x-button variant="secondary" icon="wallet" :href="route('finance.bank-withdrawals.create', ['account' => $account?->id])">Withdraw money</x-button>
             <x-button variant="secondary" icon="plus" :href="route('finance.bank-lines.create', ['account' => $account?->id])">Manual line</x-button>
             <x-button icon="upload" :href="route('finance.bank-imports.create', ['account' => $account?->id])">Import CSV</x-button>
         @endperm
@@ -24,12 +25,43 @@
             @endforeach
         </nav>
 
+        {{-- What each bank holds: opening balance + money in − money out (statement lines and withdrawals). --}}
+        <div class="order-summary-grid mb" data-anim-stagger id="bank-balances">
+            @foreach ($accounts as $item)
+                <x-stat-card :label="$item->label()" :value="$item->balance()" :decimals="2" :prefix="$item->currency.' '" icon="bank" :tone="(float) $item->balance() < 0 ? 'danger' : 'success'"
+                    :href="route('finance.reconciliation.index', ['account' => $item->id])"
+                    :hint="'In '.money($item->money_in ?? 0, $item->currency).' · out '.money(abs((float) ($item->money_out ?? 0)), $item->currency)" />
+            @endforeach
+            @if ($accounts->count() > 1)
+                @foreach ($totals as $currency => $amount)
+                    <x-stat-card :label="'Total in all banks ('.$currency.')'" :value="$amount" :decimals="2" :prefix="$currency.' '" icon="coins" />
+                @endforeach
+            @endif
+        </div>
+
         <div class="order-summary-grid" data-anim-stagger>
             <x-stat-card label="Unmatched statement lines" :value="$counts['unmatched_lines']" icon="scale" tone="warning" />
             <x-stat-card label="Unmatched receipts" :value="$counts['unmatched_receipts']" icon="receipt" tone="danger" />
             <x-stat-card label="Matched lines" :value="$counts['matched']" icon="check" tone="success" />
             <x-stat-card label="Disputed" :value="$counts['disputed']" icon="alert" tone="danger" />
         </div>
+
+        @if ($withdrawals->isNotEmpty())
+            <x-card class="mb" title="Withdrawals" :subtitle="$account->label().' · balance '.money($account->balance(), $account->currency).' (opening '.money($account->opening_balance, $account->currency).')'" :flush="true" id="withdrawals">
+                <x-table :rows="$withdrawals" empty="No withdrawals typed yet" minWidth="560">
+                    <x-slot:head><x-th>Date</x-th><x-th numeric>Amount</x-th><x-th>What it was for</x-th><x-th>Reference</x-th><x-th><span class="sr-only">Actions</span></x-th></x-slot:head>
+                    @foreach ($withdrawals as $line)
+                        <tr>
+                            <td class="nowrap">{{ fmt_date($line->line_date) }}</td>
+                            <td class="num">{{ money(abs((float) $line->amount), $account->currency) }}</td>
+                            <td>{{ $line->description }}</td>
+                            <td>{{ $line->reference ?: '—' }}</td>
+                            <td>@perm('bank_reconciliation', 'delete')<a class="secondary-button btn-sm is-danger" href="{{ route('finance.bank-lines.delete', $line->id) }}">Remove</a>@endperm</td>
+                        </tr>
+                    @endforeach
+                </x-table>
+            </x-card>
+        @endif
 
         <x-card title="Statement credits to match" subtitle="Suggestions come from the date window (±{{ setting('reconcile_date_window_days', 3) }} days), the amount (card fees up to {{ setting('reconcile_fee_tolerance_percent', 3) }}%) and the invoice number or name in the description. Nothing is matched until you confirm it.">
             @forelse ($unmatched as $item)

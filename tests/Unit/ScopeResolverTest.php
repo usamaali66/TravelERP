@@ -29,8 +29,7 @@ test('team scope reaches the user and everyone below them, however deep', functi
 })->group('ROL-02', 'ROL-03');
 
 test('all scope is unrestricted', function () {
-    expect(app(ScopeResolver::class)->userIds(userWithRole('team-manager'), 'booking'))->toBeNull()
-        ->and(app(ScopeResolver::class)->userIds(creator(), 'booking'))->toBeNull();
+    expect(app(ScopeResolver::class)->userIds(creator(), 'booking'))->toBeNull();
 })->group('ROL-02');
 
 test('a reporting loop does not hang the resolver', function () {
@@ -59,7 +58,7 @@ test('the scope of a feature comes from the role grid', function () {
 
     expect($permissions->scope(userWithRole('agent'), 'booking'))->toBe(DataScope::Own)
         ->and($permissions->scope(userWithRole('team-leader'), 'booking'))->toBe(DataScope::Team)
-        ->and($permissions->scope(userWithRole('team-manager'), 'booking'))->toBe(DataScope::All)
+        ->and($permissions->scope(userWithRole('team-manager'), 'booking'))->toBe(DataScope::Team)
         ->and($permissions->scope(creator(), 'booking'))->toBe(DataScope::All);
 })->group('ROL-02');
 

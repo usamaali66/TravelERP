@@ -1,34 +1,72 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Receipt {{ $booking->invoice_no }}</title>
-    <style>
-        body { font-family: DejaVu Sans, sans-serif; color: #0f1f3d; font-size: 12px; margin: 0; }
-        .head { background: #2f6fed; color: #fff; padding: 18px 24px; }
-        .head h1 { margin: 0; font-size: 20px; }
-        .body { padding: 24px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 14px; }
-        td { padding: 8px 10px; border-bottom: 1px solid #dbe7f7; }
-        td.label { color: #5b6b86; width: 40%; }
-        .total td { font-weight: bold; background: #f2f7fe; }
-        .foot { margin-top: 28px; color: #5b6b86; font-size: 11px; }
-    </style>
-</head>
-<body>
-    <div class="head"><h1>{{ setting('company_name', 'Your Flight Hub Ltd') }} · Payment receipt</h1></div>
-    <div class="body">
-        <p>Received from <strong>{{ $booking->customer_name }}</strong> for booking <strong>{{ $booking->invoice_no }}</strong> ({{ $booking->route() }}, departing {{ fmt_date($booking->departure_date) }}).</p>
-        <table>
-            <tr><td class="label">Amount received</td><td>{{ money($payment->amount, $payment->currency) }}@if ($payment->currency !== 'GBP') ({{ money($payment->amount_gbp) }})@endif</td></tr>
-            <tr><td class="label">Method</td><td>{{ lookup_label('payment_methods', $payment->method) }}</td></tr>
-            <tr><td class="label">Source</td><td>{{ lookup_label('payment_sources', $payment->source) }}</td></tr>
-            <tr><td class="label">Date</td><td>{{ fmt_date($payment->paid_at) }}</td></tr>
-            <tr><td class="label">Reference</td><td>{{ $payment->reference ?: '—' }}</td></tr>
-            <tr><td class="label">Sale price</td><td>{{ money($booking->sale_price) }}</td></tr>
-            <tr class="total"><td class="label">Amount remaining</td><td>{{ money($booking->remaining) }}</td></tr>
-        </table>
-        <p class="foot">{{ setting('company_name', 'Your Flight Hub Ltd') }}@if (setting('company_email')) · {{ setting('company_email') }}@endif · Issued {{ fmt_datetime(now()) }}</p>
-    </div>
-</body>
-</html>
+@extends('pdf.layout')
+@section('title', 'Receipt '.$booking->invoice_no)
+@section('kind', 'Receipt')
+@section('ref')
+    No. <b>{{ $booking->invoice_no }}-{{ $payment->id }}</b> &nbsp;&middot;&nbsp; {{ fmt_date($payment->paid_at) }}
+@endsection
+
+@php($paid = ! \App\Support\Money::isPositive($booking->remaining))
+
+@section('styles')
+    .hero td { vertical-align: middle; }
+    .hero .big { font-size: 27px; }
+    .stamp { display: inline-block; border: 2px solid #b9d3ff; border-radius: 8px; padding: 6px 14px; font-size: 14px; font-weight: bold; letter-spacing: 1.5px; color: #fff; }
+    .money { margin-top: 14px; border: 1px solid #dbe7f7; }
+    .money td { padding: 11px 16px; width: 33.33%; }
+    .money .value { font-size: 17px; font-weight: bold; }
+    .money .last { background: {{ $paid ? '#e6f6ec' : '#fff4dd' }}; color: {{ $paid ? '#0e6b32' : '#8a5300' }}; }
+    .money .last .label { color: inherit; }
+@endsection
+
+@section('content')
+    <table class="hero" style="margin-top: 18px"><tr>
+        <td>
+            <span class="label">Payment received</span>
+            <div class="big">{{ money($payment->amount, $payment->currency) }}</div>
+            @if ($payment->currency !== 'GBP')<div>equals {{ money($payment->amount_gbp) }}</div>@endif
+        </td>
+        <td class="num"><span class="stamp">{{ $paid ? 'PAID IN FULL' : 'RECEIVED' }}</span></td>
+    </tr></table>
+
+    <table class="stack" style="margin-top: 14px"><tr>
+        <td class="box" style="width: 42%">
+            <span class="label">Received from</span>
+            <div style="font-size: 15px; font-weight: bold; margin-bottom: 5px">{{ trim(lookup_label('titles', $booking->title).' '.$booking->customer_name, ' —') }}</div>
+            <div>{{ $booking->phone }}</div>
+            <div>{{ $booking->email }}</div>
+        </td>
+        <td class="gap"></td>
+        <td class="box">
+            <table class="facts">
+                <tr>
+                    <td><span class="label">Method</span>{{ lookup_label('payment_methods', $payment->method) }}</td>
+                    <td><span class="label">Paid to</span>{{ lookup_label('payment_sources', $payment->source) }}</td>
+                </tr>
+                <tr>
+                    <td><span class="label">Payment date</span>{{ fmt_date($payment->paid_at) }}</td>
+                    <td><span class="label">Reference</span>{{ $payment->reference ?: '—' }}</td>
+                </tr>
+            </table>
+        </td>
+    </tr></table>
+
+    <div class="section">For this booking</div>
+    <table class="grid">
+        <thead><tr><th>Invoice</th><th>Booking confirmation</th><th>Route</th><th>Departure</th><th>Return</th></tr></thead>
+        <tbody><tr>
+            <td><b>{{ $booking->invoice_no }}</b></td>
+            <td>{{ $booking->pnr }}</td>
+            <td>{{ $booking->departure_airport }} to {{ $booking->destination }}</td>
+            <td>{{ fmt_date($booking->departure_date) }}</td>
+            <td>{{ $booking->return_date ? fmt_date($booking->return_date) : '—' }}</td>
+        </tr></tbody>
+    </table>
+
+    <table class="money stack keep"><tr>
+        <td><span class="label">Invoice total</span><div class="value">{{ money($booking->sale_price) }}</div></td>
+        <td><span class="label">Received so far</span><div class="value">{{ money($booking->received_total) }}</div></td>
+        <td class="last"><span class="label">{{ $paid ? 'Remaining' : 'Remaining to pay' }}</span><div class="value">{{ money($booking->remaining) }}</div>@if (! $paid)<div class="small">due by {{ fmt_date($booking->due_date) }}</div>@endif</td>
+    </tr></table>
+
+    <p style="margin-top: 20px">Thank you for your payment. Please keep this receipt for your records.</p>
+@endsection

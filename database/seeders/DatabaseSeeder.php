@@ -6,7 +6,7 @@ use Illuminate\Database\Seeder;
 
 /**
  * Base data every install needs. Idempotent: safe to run twice.
- * Demo data is separate: php artisan db:seed --class=DemoSeeder
+ * There is no demo data: real data comes from the old portal (php artisan legacy:import).
  */
 class DatabaseSeeder extends Seeder
 {

@@ -25,6 +25,7 @@ class SaveBankAccountRequest extends FormRequest
             'currency' => ['required', Rule::in(Currency::codes())],
             'last4' => ['nullable', 'digits:4'],
             'is_active' => ['nullable', 'boolean'],
+            'opening_balance' => ['nullable', 'numeric', 'between:-999999999,999999999'],
         ];
     }
 }

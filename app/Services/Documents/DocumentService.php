@@ -4,16 +4,20 @@ namespace App\Services\Documents;
 
 use App\Models\Booking;
 use App\Models\BookingDraft;
+use App\Models\BookingPayment;
 use App\Models\Document;
 use App\Models\Penalty;
 use App\Models\User;
 use App\Support\Settings;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * Stores, replaces, removes and purges documents through the configured DocumentStorage driver
- * (Cloudinary or the local private disk). Files are always served through the app, never by URL.
+ * (Cloudinary or the local private disk); each file is read back from the storage it was saved to.
+ * Files are always served through the app, never by URL.
  */
 class DocumentService
 {
@@ -24,8 +28,19 @@ class DocumentService
         'png' => 'image/png',
         'webp' => 'image/webp',
         'gif' => 'image/gif',
+        'bmp' => 'image/bmp',
+        'tif' => 'image/tiff',
+        'tiff' => 'image/tiff',
+        'heic' => 'image/heic',
+        'heif' => 'image/heif',
+        'avif' => 'image/avif',
         'pdf' => 'application/pdf',
+        'doc' => 'application/msword',
+        'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     ];
+
+    /** A payment receipt may be a PDF, any common image or a Word file, whatever the general upload setting says. */
+    public const RECEIPT_TYPES = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff', 'heic', 'heif', 'avif', 'doc', 'docx'];
 
     public function __construct(private readonly DocumentStorage $storage) {}
 
@@ -66,9 +81,7 @@ class DocumentService
             'size' => (int) $file->getSize(),
         ]);
 
-        if ($old[2] === $this->storage->driver()) {
-            $this->storage->delete($old[0], $old[1]);
-        }
+        $this->storageFor($old[2])?->delete($old[0], $old[1]);
 
         return $document;
     }
@@ -84,7 +97,7 @@ class DocumentService
 
     public function read(Document $document): ?string
     {
-        return $this->storage->read($document->path, $document->resource_type);
+        return $this->storageFor($document->driver)?->read($document->path, $document->resource_type);
     }
 
     /**
@@ -99,7 +112,7 @@ class DocumentService
             ->where('purge_after', '<=', now())
             ->chunkById(100, function ($documents) use (&$count): void {
                 foreach ($documents as $document) {
-                    $this->storage->delete($document->path, $document->resource_type);
+                    $this->storageFor($document->driver)?->delete($document->path, $document->resource_type);
                     Document::withoutEvents(fn () => $document->forceDelete());
                     $count++;
                 }
@@ -121,11 +134,68 @@ class DocumentService
         return ['file', 'mimetypes:'.implode(',', $mimes ?: ['application/pdf']), 'max:'.(max(1, Settings::int('upload_max_mb', 10)) * 1024)];
     }
 
+    /**
+     * Validation rules for a payment receipt: PDF, any common image or Word, within the upload size limit.
+     *
+     * @return list<string>
+     */
+    public static function receiptFileRules(): array
+    {
+        $mimes = array_values(array_unique(array_map(fn (string $type): string => self::MIME_BY_EXTENSION[$type], self::RECEIPT_TYPES)));
+
+        // Some systems report Word files by their container type; the extension rule keeps those to doc/docx.
+        return ['file', 'mimetypes:'.implode(',', [...$mimes, 'application/zip', 'application/CDFV2']), 'extensions:'.implode(',', self::RECEIPT_TYPES), 'max:'.(max(1, Settings::int('upload_max_mb', 10)) * 1024)];
+    }
+
+    /**
+     * Copy a document saved on the local disk to the active storage (Cloudinary) and point the record at it.
+     * The local file is kept unless $removeLocal is true. Returns false when the local file is missing.
+     */
+    public function moveToActiveStorage(Document $document, bool $removeLocal = false): bool
+    {
+        if ($document->driver === $this->storage->driver()) {
+            return true;
+        }
+
+        $local = new LocalDocumentStorage;
+        $oldPath = $document->path;
+        if ($document->driver !== $local->driver() || ! $local->exists($oldPath)) {
+            return false;
+        }
+
+        $file = new UploadedFile(Storage::disk('local')->path($oldPath), $document->original_name, $document->mime, null, true);
+        $stored = $this->storage->put($file, Str::beforeLast($oldPath, '/'));
+        $document->forceFill(['driver' => $this->storage->driver(), 'path' => $stored['path'], 'resource_type' => $stored['resource_type']])->saveQuietly();
+
+        if ($removeLocal) {
+            $local->delete($oldPath);
+        }
+
+        return true;
+    }
+
+    /**
+     * The storage a document was saved to: files saved before a switch to Cloudinary stay readable.
+     */
+    private function storageFor(?string $driver): ?DocumentStorage
+    {
+        if ($driver === null || $driver === $this->storage->driver()) {
+            return $this->storage;
+        }
+
+        return match ($driver) {
+            'local' => new LocalDocumentStorage,
+            'cloudinary' => filled(config('yourflights.cloudinary_url')) ? new CloudinaryDocumentStorage((string) config('yourflights.cloudinary_url')) : null,
+            default => null,
+        };
+    }
+
     private function folder(?Model $owner, string $category): string
     {
         $base = match (true) {
             $owner instanceof Booking => 'bookings/'.$owner->invoice_no,
             $owner instanceof BookingDraft => 'bookings/'.($owner->booking->invoice_no ?? 'unknown').'/drafts',
+            $owner instanceof BookingPayment => 'bookings/'.($owner->booking->invoice_no ?? 'unknown').'/payments',
             $owner instanceof Penalty => 'penalties/'.$owner->getKey(),
             default => 'other',
         };

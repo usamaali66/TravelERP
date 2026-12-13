@@ -55,8 +55,20 @@ class DraftController extends Controller
         ]);
     }
 
+    /**
+     * Opened from a booking's Drafts tab the booking and type are known; from the Booking drafts page they are chosen first.
+     */
     public function create(Request $request): View
     {
+        if (! $request->filled('booking') || ! $request->filled('type')) {
+            return view('sales.drafts.choose', [
+                'bookings' => Booking::query()->visibleTo($this->user(), 'booking_draft')->latest('id')->get(['id', 'invoice_no', 'customer_name', 'pnr'])
+                    ->mapWithKeys(fn (Booking $b): array => [$b->id => $b->invoice_no.' · '.$b->customer_name.' · '.$b->pnr]),
+                'types' => DraftType::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'),
+                'selected' => $request->integer('booking') ?: null,
+            ]);
+        }
+
         $booking = $this->booking((int) $request->query('booking'));
         $type = DraftType::query()->where('is_active', true)->findOrFail((int) $request->query('type'));
 
@@ -83,7 +95,7 @@ class DraftController extends Controller
         $draft = $this->find($id);
 
         return view('sales.drafts.show', [
-            'draft' => $draft->load(['type', 'booking', 'creator', 'documents']),
+            'draft' => $draft->load(['type', 'booking.passengers', 'creator', 'documents']),
             'history' => AuditLog::query()->where('auditable_type', $draft->getMorphClass())->where('auditable_id', $draft->id)->latest('id')->get(),
         ]);
     }
@@ -133,7 +145,7 @@ class DraftController extends Controller
 
     public function print(int $id): Response
     {
-        $draft = $this->find($id)->load(['type', 'booking', 'creator']);
+        $draft = $this->find($id)->load(['type', 'booking.passengers', 'creator']);
 
         return Pdf::loadView('pdf.draft', ['draft' => $draft])->download($draft->draft_no.'.pdf');
     }

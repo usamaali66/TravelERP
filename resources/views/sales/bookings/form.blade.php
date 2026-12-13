@@ -13,6 +13,10 @@
         @endif
     </x-page-header>
 
+    @if ($booking->exists)
+        @include('sales.bookings.actions', ['booking' => $booking, 'assignable' => collect()])
+    @endif
+
     @if ($booking->exists && $booking->isLocked())
         <div class="alert alert-warning mb"><x-icon name="lock" /><span>This booking is {{ $booking->stage->label() }}. Only the Creator can change the core details.</span></div>
     @endif
@@ -50,6 +54,9 @@
                         <x-form.input name="phone" label="Phone" :value="$booking->phone" :required="true" autocomplete="off" data-suggest placeholder="+44 7700 900123" />
                         <x-form.input name="email" type="email" label="E-mail" :value="$booking->email" :required="true" autocomplete="off" data-suggest hint="Receipts and reminders go here." />
                         <x-form.input name="post_code" label="Post code" :value="$booking->post_code" />
+                        @if ($assignable->isNotEmpty())
+                            <x-form.select name="agent_id" label="Agent" :options="$assignable->all() + [$booking->created_by => $booking->creator?->name]" :value="$booking->created_by" :placeholder="false" hint="Choose another agent to assign the file to them." />
+                        @endif
                     </div>
                     <div class="alert alert-info mt" id="customer-picked" @if (! old('customer_id', $booking->customer_id)) hidden @endif>
                         <x-icon name="users" /><span>Returning customer linked. <button type="button" class="text-link" id="customer-unlink">Unlink</button></span>
@@ -83,6 +90,7 @@
                         <div id="return-field"><x-form.date name="return_date" label="Return date" :value="$booking->return_date" :required="true" /></div>
                         <x-form.input name="pnr" label="PNR" :value="$booking->pnr" :required="true" maxlength="40" />
                         <x-form.input name="vendor_locator" label="Vendor locator" :value="$booking->vendor_locator" maxlength="60" />
+                        <x-form.input name="baggage" label="Baggage" :value="$booking->baggage" maxlength="120" placeholder="2 x 23kg + 7kg hand" hint="Printed on the customer's invoice." />
                         <x-form.select name="booking_class" label="Class" :options="$classes" :value="$booking->booking_class" :required="true" />
                         <x-form.select name="stopover_type" label="Stopover" :options="['direct' => 'Direct', 'with_stop' => 'With stop']" :value="$booking->stopover_type" :required="true" :placeholder="false" data-toggle-target="#stop-field" data-toggle-value="with_stop" />
                         <div id="stop-field" class="span-2"><x-form.input name="stopover_detail" label="Stop details" :value="$booking->stopover_detail" :required="true" placeholder="Doha, 3h 20m" /></div>

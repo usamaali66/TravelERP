@@ -39,6 +39,12 @@
   --danger-bg: #fdeaea;
   --danger-ink: #b3262b;
 
+  /* Notes (always yellow) */
+  --note: #fff6c9;
+  --note-strong: #ffe78a;
+  --note-border: #f1d86a;
+  --note-ink: #6b5200;
+
   /* Shape */
   --shadow: 0 10px 30px rgba(47, 111, 237, .10);
   --shadow-lift: 0 16px 38px rgba(47, 111, 237, .16);

@@ -2,11 +2,15 @@
 
 use App\Enums\BookingStage;
 use App\Enums\DraftStatus;
+use App\Http\Controllers\Sales\DraftTypeController;
+use App\Http\Requests\SaveDraftTypeRequest;
 use App\Mail\DraftMail;
 use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\BookingDraft;
+use App\Models\BookingPassenger;
 use App\Models\DraftType;
+use App\Services\Booking\DraftLetter;
 use App\Services\Booking\DraftService;
 use Illuminate\Support\Facades\Mail;
 
@@ -63,6 +67,60 @@ test('an agent creates a draft on their own booking with a never-reused number',
     $this->post(route('sales.drafts.store'), ['booking_id' => $booking->id, 'draft_type_id' => dateChangeType()->id, 'data' => ['old_departure_date' => '2026-12-01', 'new_departure_date' => '2026-12-09']]);
     expect(BookingDraft::query()->firstOrFail()->draft_no)->toBe('DR-000002');
 })->group('DRF-02', 'DRF-03');
+
+test('a new draft can be started from the drafts page by choosing the booking and the type', function () {
+    $agent = actingAsRole('agent');
+    Booking::factory()->ownedBy($agent)->create(['invoice_no' => 'YFHL501']);
+    Booking::factory()->ownedBy(userWithRole('agent'))->create(['invoice_no' => 'YFHL502']);
+
+    $this->get(route('sales.drafts.index'))->assertOk()->assertSee(route('sales.drafts.create'), false);
+    $this->get(route('sales.drafts.create'))->assertOk()->assertSee('YFHL501')->assertSee('Date change draft')->assertDontSee('YFHL502');
+
+    DraftType::query()->update(['is_active' => false]);
+    $this->get(route('sales.drafts.create'))->assertOk()->assertSee('There is no active draft type');
+})->group('DRF-08');
+
+test('the date-change draft writes the customer confirmation from the booking and the new date', function () {
+    $agent = actingAsRole('agent');
+    $booking = Booking::factory()->ownedBy($agent)->create(['invoice_no' => 'YFHL503']);
+    $booking->passengers()->delete();
+    BookingPassenger::factory()->for($booking)->create(['title' => 'mr', 'first_name' => 'Test', 'middle_name' => null, 'surname' => 'Person', 'eticket_number' => '157-1234567890']);
+
+    $page = $this->get(route('sales.drafts.create', ['booking' => $booking->id, 'type' => dateChangeType()->id]))->assertOk()
+        ->assertSee('Test Person, confirm that I agree that my issued ticket 157-1234567890')
+        ->assertSee('{new_travel_dates}');
+    $letter = $page->viewData('draft')->value('confirmation');
+
+    $this->post(route('sales.drafts.store'), ['booking_id' => $booking->id, 'draft_type_id' => dateChangeType()->id, 'data' => [
+        'old_departure_date' => '2026-12-01', 'new_departure_date' => '2026-12-08', 'confirmation' => $letter,
+    ]])->assertSessionHasNoErrors();
+    $draft = BookingDraft::query()->firstOrFail();
+
+    $this->get(route('sales.drafts.show', $draft->id))->assertOk()
+        ->assertSee('as per invoice YFHL503')->assertSee('My new travel date is '.fmt_date('2026-12-08').'.')->assertDontSee('{new_travel_dates}');
+    $this->get(route('sales.drafts.print', $draft->id))->assertOk()->assertHeader('content-type', 'application/pdf');
+
+    // A later change of the date also changes the letter.
+    $this->put(route('sales.drafts.update', $draft->id), ['data' => [...$draft->data, 'new_departure_date' => '2026-12-09', 'new_return_date' => '2026-12-30']])->assertSessionHasNoErrors();
+    expect(DraftLetter::text($draft->fresh(), 'confirmation'))
+        ->toContain(fmt_date('2026-12-09').' (departure) and '.fmt_date('2026-12-30').' (return)');
+})->group('DRF-08');
+
+test('a letter field survives an edit of the draft type', function () {
+    $fields = dateChangeType()->fields();
+
+    expect(SaveDraftTypeRequest::parse(DraftTypeController::toText($fields)))->toEqual($fields);
+})->group('DRF-01', 'DRF-08');
+
+test('internal notes stay out of the e-mail and the PDF', function () {
+    $agent = actingAsRole('agent');
+    $booking = Booking::factory()->ownedBy($agent)->create();
+    $draft = app(DraftService::class)->create($booking, dateChangeType(), ['old_departure_date' => '2026-01-01', 'new_departure_date' => '2026-02-01'], 'Only for the office', $agent);
+
+    $this->get(route('sales.drafts.show', $draft->id))->assertSee('Only for the office');
+    expect((new DraftMail($draft))->render())->not->toContain('Only for the office')
+        ->and(view('pdf.draft', ['draft' => $draft])->render())->not->toContain('Only for the office');
+})->group('DRF-06');
 
 test('required draft fields are validated', function () {
     $agent = actingAsRole('agent');

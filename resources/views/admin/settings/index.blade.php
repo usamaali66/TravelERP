@@ -49,7 +49,7 @@
                                         @break
                                     @case($setting['type'] === 'image')
                                         <div class="span-full">
-                                            <x-form.file :name="$name" :label="$setting['label']" accept=".png,.jpg,.jpeg,.webp,.svg" hint="PNG, JPG, WEBP or SVG · up to 1 MB. Shown in the sidebar, on the login page and in e-mails." />
+                                            <x-form.file :name="$name" :label="$setting['label']" accept=".png,.jpg,.jpeg,.webp,.svg" hint="PNG, JPG, WEBP or SVG · up to 1 MB. Shown in the sidebar, on the login page and on invoices, receipts and salary slips." />
                                             @if ($setting['value'] !== '')
                                                 <div class="row mt">
                                                     <img src="{{ asset('storage/'.$setting['value']) }}" alt="Current logo" style="height:44px;border-radius:10px">
@@ -59,7 +59,8 @@
                                         </div>
                                         @break
                                     @case($setting['type'] === 'text')
-                                        <x-form.textarea :name="$name" :label="$setting['label']" :value="$setting['value']" :rows="4" />
+                                        <x-form.textarea :name="$name" :label="$setting['label']" :value="$setting['value']" :rows="$setting['key'] === 'invoice_terms' ? 14 : 4"
+                                            :hint="$setting['key'] === 'invoice_terms' ? 'Start a line with ## to make it a heading. Every other line is a paragraph.' : null" />
                                         @break
                                     @case($setting['type'] === 'time')
                                         <x-form.date :name="$name" type="time" :label="$setting['label']" :value="$setting['value']" :required="true" hint="Company time zone." />
@@ -107,10 +108,10 @@
                                             @if ($setting['value'] !== '')
                                                 <img src="{{ asset('storage/'.$setting['value']) }}" alt="Company logo" style="height:40px;border-radius:10px">
                                             @else
-                                                <span class="muted">Not uploaded (the plane mark is used)</span>
+                                                <span class="muted">Not uploaded (the plane mark is used here, the Your Flight Hub logo on printed documents)</span>
                                             @endif
                                         @else
-                                            {{ $setting['value'] === '' ? '—' : $setting['value'] }}
+                                            {{ $setting['value'] === '' ? '—' : str($setting['value'])->limit(220) }}
                                         @endif
                                     </dd>
                                 </div>

@@ -11,7 +11,9 @@ use App\Models\Currency;
 use App\Models\Penalty;
 use App\Models\RestrictionRule;
 use App\Models\User;
+use App\Services\Access\ScopeResolver;
 use App\Services\Documents\DocumentService;
+use App\Services\Notifications\DiscordAlerts;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -20,12 +22,17 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * All penalties for agents and for the company. Added, changed and cancelled by the Creator (by default).
+ * All penalties for agents and for the company. Added, changed and cancelled by the Creator (by default);
+ * a Team Manager adds fines for the people in their team.
  * Agent penalties are picked up by that month's salary slip; company penalties never touch salary.
  */
 class PenaltyController extends Controller
 {
-    public function __construct(private readonly DocumentService $documents) {}
+    public function __construct(
+        private readonly DocumentService $documents,
+        private readonly DiscordAlerts $discord,
+        private readonly ScopeResolver $scopes,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -44,13 +51,14 @@ class PenaltyController extends Controller
             'rows' => $rows,
             'rules' => RestrictionRule::query()->where('is_active', true)->orderBy('name')->get(),
             'people' => $user->scopeFor('restriction')->reachesOthers() ? User::query()->visibleTo($user, 'restriction')->orderBy('name')->pluck('name', 'id') : collect(),
+            'companyAllowed' => $all,
         ]);
     }
 
     public function create(Request $request): View
     {
         return $this->form(new Penalty([
-            'applies_to' => PenaltyTarget::tryFrom((string) $request->query('applies_to')) ?? PenaltyTarget::Agent,
+            'applies_to' => $this->companyAllowed() ? (PenaltyTarget::tryFrom((string) $request->query('applies_to')) ?? PenaltyTarget::Agent) : PenaltyTarget::Agent,
             'penalty_date' => company_today(),
             'currency' => 'PKR',
             'rule_id' => $request->integer('rule') ?: null,
@@ -62,6 +70,7 @@ class PenaltyController extends Controller
         $data = $this->validated($request);
         $penalty = Penalty::query()->create([...$data, 'status' => PenaltyStatus::Active, 'created_by' => $this->user()->id]);
         $this->attachEvidence($request, $penalty);
+        $this->discord->fine($penalty);
 
         return redirect()->route('people.penalties.index')->with('toast', ['type' => 'success', 'message' => 'Penalty added'])->with('penalty_added', $penalty->id);
     }
@@ -207,12 +216,32 @@ class PenaltyController extends Controller
             'evidence' => ['nullable', ...DocumentService::fileRules()],
         ], ['booking_id.required_if' => 'A company penalty is a fee on a booking: choose the booking.', 'user_id.required_if' => 'Choose the agent.']);
 
+        $this->checkReach($data);
+
         if ($data['applies_to'] === PenaltyTarget::Company->value) {
             $data['user_id'] = null;
         }
         unset($data['evidence']);
 
         return $data;
+    }
+
+    /**
+     * A manager (scope team) fines only people in their team, not themselves; a company penalty needs scope "all".
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function checkReach(array $data): void
+    {
+        $user = $this->user();
+        if ($user->scopeFor('restriction') === DataScope::All) {
+            return;
+        }
+
+        $personId = (int) ($data['user_id'] ?? 0);
+        if ($data['applies_to'] !== PenaltyTarget::Agent->value || $personId === $user->id || ! $this->scopes->covers($user, 'restriction', $personId)) {
+            $this->deny();
+        }
     }
 
     private function attachEvidence(Request $request, Penalty $penalty): void
@@ -235,13 +264,24 @@ class PenaltyController extends Controller
         return $penalty;
     }
 
+    /**
+     * Company penalties and fines for anyone are for people whose fines scope is "all" (the Creator by default).
+     */
+    private function companyAllowed(): bool
+    {
+        return $this->user()->scopeFor('restriction') === DataScope::All;
+    }
+
     private function form(Penalty $penalty): View
     {
         return view('people.penalties.form', [
             'penalty' => $penalty,
             'rules' => RestrictionRule::query()->where('is_active', true)->orderBy('name')->get(),
-            'agents' => User::query()->active()->visibleTo($this->user(), 'restriction')->orderBy('name')->pluck('name', 'id'),
-            'bookings' => Booking::query()->latest()->limit(300)->get()->mapWithKeys(fn (Booking $b) => [$b->id => $b->invoice_no.' · '.$b->customer_name]),
+            'agents' => User::query()->active()->visibleTo($this->user(), 'restriction')
+                ->when(! $this->companyAllowed(), fn (Builder $q) => $q->whereKeyNot($this->user()->id))
+                ->orderBy('name')->pluck('name', 'id'),
+            'companyAllowed' => $this->companyAllowed(),
+            'bookings' => ! $this->companyAllowed() ? collect() : Booking::query()->latest()->limit(300)->get()->mapWithKeys(fn (Booking $b) => [$b->id => $b->invoice_no.' · '.$b->customer_name]),
             'currencies' => Currency::codes(),
         ]);
     }

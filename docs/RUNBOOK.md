@@ -46,11 +46,13 @@ How to install, run, schedule, back up and restore YourFlights ERP on Windows wi
 
 6. Laragon → Menu → Apache (or Nginx) → Reload. Open `http://yourflights.test` and sign in with the `ADMIN_*` account.
 
-**Demo data** (training or a test copy only, never production): `php artisan db:seed --class=DemoSeeder` adds clearly fake users (`demo.*@example.test`, password = `ADMIN_PASSWORD`), 40 bookings, inquiries, follow-ups, a penalty, a salary slip and bank lines. It is safe to run twice.
+**Old portal data:** load the old portal's SQL dump into its own database, set `LEGACY_DB_DATABASE` to that name, then run `php artisan legacy:import`. Run it again with a newer dump to bring in what changed. `php artisan legacy:import --fresh` first deletes everything recorded in this app (test entries included) and keeps only the old portal's data, plus settings, roles, departments, bank accounts and the audit trail (which cannot be deleted): take a database backup first. There are no demo seeders.
 
 **HTTPS:** Laragon → Menu → Apache → SSL → Enable, then use `https://` in `APP_URL`. Use HTTPS for any copy reachable from outside the office (documents and passports travel over it).
 
 ## 2. Queue worker (e-mails)
+
+Discord alerts for what people do in the portal (sign-in, late mark, fines, leave, new leads and files, assignments) are posted at once and need no worker and no cron job. Only the timed reports (flight reminders, daily digest, due and overdue alerts) need the scheduler or cron.
 
 All e-mails (receipts, payment requests, drafts, flight reminders) are queued in the `jobs` table and sent by a worker. Without a worker nothing is lost: mails wait until it runs.
 
@@ -75,6 +77,12 @@ After a deploy run `php artisan queue:restart` so the worker reloads the code.
 Failed jobs: `php artisan queue:failed` lists them, `php artisan queue:retry all` retries.
 
 ## 3. Scheduler (Windows Task Scheduler, every minute)
+
+**No command-line cron on the host?** Use the cron URLs instead (cron-job.org or similar). Set `CRON_KEY` in `.env`, then call
+`GET https://<portal>/api/cron/run?key=<CRON_KEY>` **every minute**. It runs the jobs below that are due (same times, from Settings)
+and then sends the queue (Discord posts and e-mails), so no queue worker or Task Scheduler is needed. `/api/cron/queue` only sends the queue;
+`/api/cron/flight-reminders`, `daily-report`, `due-alerts`, `followups`, `targets`, `documents-purge` and `leave-rollover` run one job at once.
+A wrong or missing key answers 404. Use either the cron URL or the Task Scheduler below, not both.
 
 The jobs (in `routes/console.php`, times in the company time zone; reminder and digest times come from Settings):
 

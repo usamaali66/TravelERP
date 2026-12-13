@@ -21,7 +21,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 #[Fillable([
-    'name', 'email', 'password', 'role_id', 'department_id', 'designation_id', 'reports_to_id', 'vehicle',
+    'name', 'legal_name', 'email', 'password', 'role_id', 'department_id', 'designation_id', 'reports_to_id', 'vehicle',
     'joining_date', 'id_number', 'phone', 'address_current', 'address_permanent', 'degrees',
     'emergency_contact_name', 'emergency_contact_phone', 'discord_user', 'photo_path', 'basic_salary',
     'security_amount', 'holiday_days', 'shift_start', 'shift_end', 'last_seen_at', 'is_active',
@@ -161,6 +161,21 @@ class User extends Authenticatable
         $letters = mb_substr($parts[0] ?? '', 0, 1).(count($parts) > 1 ? mb_substr((string) end($parts), 0, 1) : '');
 
         return mb_strtoupper($letters ?: '?');
+    }
+
+    /**
+     * How Discord messages name this person: a real ping when discord_user is a numeric Discord ID,
+     * otherwise "@username", otherwise the portal name.
+     */
+    public function discordMention(): string
+    {
+        $handle = trim((string) $this->discord_user);
+
+        return match (true) {
+            $handle === '' => (string) $this->name,
+            ctype_digit($handle) => '<@'.$handle.'>',
+            default => '@'.ltrim($handle, '@'),
+        };
     }
 
     public function auditLabel(): string

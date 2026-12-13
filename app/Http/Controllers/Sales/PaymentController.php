@@ -8,12 +8,15 @@ use App\Http\Requests\SavePaymentRequest;
 use App\Models\Booking;
 use App\Models\BookingPayment;
 use App\Models\Currency;
+use App\Models\Document;
+use App\Services\Documents\DocumentService;
 use App\Services\Payment\PaymentService;
 use App\Support\Lookup;
 use App\Support\Money;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\View\View;
 
 /**
@@ -22,7 +25,10 @@ use Illuminate\View\View;
  */
 class PaymentController extends Controller
 {
-    public function __construct(private readonly PaymentService $payments) {}
+    public function __construct(
+        private readonly PaymentService $payments,
+        private readonly DocumentService $documents,
+    ) {}
 
     public function create(int $booking): View
     {
@@ -40,7 +46,8 @@ class PaymentController extends Controller
     public function store(SavePaymentRequest $request, int $booking): RedirectResponse
     {
         $model = $this->booking($booking);
-        $payment = $this->payments->record($model, $request->validated(), $this->user());
+        $payment = $this->payments->record($model, $request->safe()->except('receipt_file'), $this->user());
+        $this->saveReceipt($payment, $request->file('receipt_file'));
 
         $paid = ! Money::isPositive($model->fresh()->remaining);
 
@@ -60,7 +67,8 @@ class PaymentController extends Controller
     public function update(SavePaymentRequest $request, int $id): RedirectResponse
     {
         $payment = $this->payment($id);
-        $this->payments->update($payment, $request->validated());
+        $this->payments->update($payment, $request->safe()->except('receipt_file'));
+        $this->saveReceipt($payment, $request->file('receipt_file'));
 
         return redirect()->to(route('sales.bookings.show', $payment->booking_id).'#tab-payments')
             ->with('toast', ['type' => 'success', 'message' => 'Payment updated']);
@@ -98,10 +106,26 @@ class PaymentController extends Controller
         }
 
         $bookingId = $payment->booking_id;
+        $payment->documents->each(fn (Document $document) => $this->documents->delete($document));
         $this->payments->delete($payment);
 
         return redirect()->to(route('sales.bookings.show', $bookingId).'#tab-payments')
             ->with('toast', ['type' => 'success', 'message' => 'Payment removed']);
+    }
+
+    /**
+     * The receipt file sent with the form; a new file replaces the one already on the payment.
+     */
+    private function saveReceipt(BookingPayment $payment, mixed $file): void
+    {
+        if (! $file instanceof UploadedFile) {
+            return;
+        }
+
+        $current = $payment->documents()->where('category', 'payment_receipt')->latest('id')->first();
+        $current instanceof Document
+            ? $this->documents->replace($current, $file)
+            : $this->documents->upload($payment, $file, 'payment_receipt', $this->user());
     }
 
     public function request(int $booking): View

@@ -42,11 +42,7 @@ php artisan schedule:work
 
 In production the scheduler runs every minute from Windows Task Scheduler (see `docs/RUNBOOK.md`).
 
-Sign in with the `ADMIN_EMAIL` account. Optional demo data (fake users `demo.*@example.test` with the `ADMIN_PASSWORD`, 40 bookings, inquiries, follow-ups, a salary slip, bank lines):
-
-```bash
-php artisan db:seed --class=DemoSeeder
-```
+Sign in with the `ADMIN_EMAIL` account. There is no demo data; the old portal's data is brought in with `php artisan legacy:import` (see `docs/RUNBOOK.md`).
 
 There is no front-end build step: CSS and JS are plain files in `public/assets`.
 

@@ -25,11 +25,8 @@
             @csrf
             @method($method)
             <x-button variant="secondary" :href="$cancel">Cancel</x-button>
-            <button type="submit" class="danger-button hold-button">
-                <span class="hold-fill" aria-hidden="true"></span>
-                <span class="btn-label"><x-icon name="trash" /><span>{{ $button }}</span></span>
-            </button>
+            <x-button type="submit" variant="danger" icon="trash">{{ $button }}</x-button>
         </form>
-        <p class="hold-hint mt">Press and hold the button to confirm. This cannot be undone from the screen.</p>
+        <p class="confirm-hint mt">This cannot be undone from the screen.</p>
     @endif
 </div>

@@ -24,7 +24,11 @@ class InquiryFactory extends Factory
             'phone' => fake()->e164PhoneNumber(),
             'message' => 'Looking for a return flight to '.fake()->city().'.',
             'source_url' => 'https://example.com/contact',
-            'status' => InquiryStatus::New,
+            'departure' => 'London',
+            'destination' => fake()->city(),
+            'departure_date' => now()->addDays(30)->toDateString(),
+            'return_date' => now()->addDays(45)->toDateString(),
+            'status' => InquiryStatus::Intake,
         ];
     }
 }

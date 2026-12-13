@@ -12,7 +12,7 @@
                 <div class="c-field span-full">
                     <span>Applies to<b class="required-star">*</b></span>
                     <div class="choice-row">
-                        @foreach (\App\Enums\PenaltyTarget::cases() as $target)
+                        @foreach ($companyAllowed ? \App\Enums\PenaltyTarget::cases() : [\App\Enums\PenaltyTarget::Agent] as $target)
                             <label class="choice-pill"><input type="radio" name="applies_to" value="{{ $target->value }}" @checked(old('applies_to', $penalty->applies_to?->value) === $target->value) data-toggle-target="#agent-fields" data-toggle-value="agent"><span>{{ $target->label() }}</span></label>
                         @endforeach
                     </div>
@@ -32,8 +32,10 @@
                 <x-form.date name="penalty_date" label="Date" :value="$penalty->penalty_date" :required="true" />
                 <x-form.money name="amount" label="Amount" :value="$penalty->amount" :required="true" hint="Filled from the rule; you can change it." />
                 <x-form.select name="currency" label="Currency" :options="array_combine($currencies, $currencies)" :value="$penalty->currency" :required="true" :placeholder="false" />
-                <x-form.select name="booking_id" label="Booking" :options="$bookings->all()" :value="$penalty->booking_id" placeholder="No booking" hint="Required for a company penalty." />
-                <x-form.input name="charged_by" label="Charged by" :value="$penalty->charged_by" hint="For a company penalty: who charged the fee (airline, supplier ...)." />
+                @if ($companyAllowed)
+                    <x-form.select name="booking_id" label="Booking" :options="$bookings->all()" :value="$penalty->booking_id" placeholder="No booking" hint="Required for a company penalty." />
+                    <x-form.input name="charged_by" label="Charged by" :value="$penalty->charged_by" hint="For a company penalty: who charged the fee (airline, supplier ...)." />
+                @endif
                 <x-form.textarea name="reason" label="Reason" :value="$penalty->reason" :rows="3" />
                 <x-form.file name="evidence" label="Evidence" />
             </div>

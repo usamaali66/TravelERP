@@ -28,6 +28,7 @@ return [
         'notifications.*',
         'password.*',
         'api.public.*',
+        'cron.*',
     ],
 
     'suffixes' => [
@@ -82,11 +83,13 @@ return [
         'finance.rates' => 'exchange_rate',
         'finance.ledger' => 'supplier_ledger',
         'finance.ledger-payments' => 'supplier_ledger',
+        'finance.ledger-costs' => 'supplier_ledger',
         'finance.ledger-adjustments' => 'supplier_ledger',
         'finance.reconciliation' => 'bank_reconciliation',
         'finance.bank-accounts' => 'bank_reconciliation',
         'finance.bank-imports' => 'bank_reconciliation',
         'finance.bank-lines' => 'bank_reconciliation',
+        'finance.bank-withdrawals' => 'bank_reconciliation',
         'admin.audit' => 'audit_trail',
         'admin.settings' => 'setting',
         'admin.lookups' => 'lookup',
@@ -96,7 +99,11 @@ return [
         // Bookings
         'sales.bookings.duplicate' => ['booking', 'create'],
         'sales.bookings.stage' => ['booking', 'edit'],
+        'sales.bookings.assign' => ['booking', 'edit'],
+        'sales.bookings.invoice' => ['booking', 'view'],
+        'sales.bookings.invoice-pdf' => ['booking', 'view'],
         'sales.bookings.notes' => ['booking', 'view'],
+        'sales.inquiries.notes' => ['inquiry', 'view'],
         'sales.bookings.upload' => [['booking', 'view'], ['document', 'create']],
 
         // Payments
@@ -137,6 +144,9 @@ return [
         // Supplier ledger
         'finance.ledger.statement' => ['supplier_ledger', 'view'],
         'finance.ledger.excel' => ['supplier_ledger', 'view'],
+        'finance.ledger.weekly' => ['supplier_ledger', 'view'],
+        'finance.ledger.weekly-pay' => ['supplier_ledger', 'create'],
+        'finance.ledger.statement-pay' => ['supplier_ledger', 'create'],
 
         // Bank reconciliation
         'finance.bank-imports.preview' => ['bank_reconciliation', 'create'],

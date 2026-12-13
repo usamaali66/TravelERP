@@ -20,6 +20,9 @@
         @if ($exists)
             <div class="alert alert-warning mt"><x-icon name="info" /><span>A slip for {{ $person->name }} for this month already exists. <a class="text-link" href="{{ route('people.salaries.show', $exists->id) }}">Open it</a>, or delete it to generate it again.</span></div>
         @endif
+        @if (blank($person->legal_name))
+            <div class="alert alert-info mt"><x-icon name="info" /><span>The slip prints the name <strong>{{ $person->name }}</strong>.@perm('user', 'edit') <a class="text-link" href="{{ route('people.users.edit', $person->id) }}">Add the original name</a> to print that instead.@endperm</span></div>
+        @endif
         @foreach ($preview['warnings'] as $warning)
             <div class="alert alert-warning mt"><x-icon name="alert" /><span>{{ $warning }}</span></div>
         @endforeach

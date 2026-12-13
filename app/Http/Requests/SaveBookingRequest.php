@@ -59,6 +59,8 @@ class SaveBookingRequest extends FormRequest
             'return_date' => ['nullable', 'required_if:flight_type,round', 'date', 'after_or_equal:departure_date'],
             'pnr' => ['required', 'string', 'max:40'],
             'vendor_locator' => ['nullable', 'string', 'max:60'],
+            'baggage' => ['nullable', 'string', 'max:120'],
+            'agent_id' => ['nullable', 'integer', Rule::exists('users', 'id')->whereNull('deleted_at')],
             'booking_class' => ['required', Rule::in(Lookup::keys('booking_classes'))],
             'stopover_type' => ['required', Rule::enum(StopoverType::class)],
             'stopover_detail' => ['nullable', 'required_if:stopover_type,with_stop', 'string', 'max:255'],
@@ -142,7 +144,7 @@ class SaveBookingRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'supplier_id' => 'supplier', 'airline_id' => 'airline', 'pnr' => 'PNR',
+            'supplier_id' => 'supplier', 'agent_id' => 'agent', 'airline_id' => 'airline', 'pnr' => 'PNR',
             'passengers.*.first_name' => 'first name', 'passengers.*.surname' => 'surname',
             'passengers.*.date_of_birth' => 'date of birth', 'passengers.*.fare' => 'fare', 'passengers.*.title' => 'title',
         ];

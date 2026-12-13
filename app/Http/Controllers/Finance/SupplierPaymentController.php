@@ -59,7 +59,7 @@ class SupplierPaymentController extends Controller
             'record' => $payment, 'blocked' => null,
             'indexUrl' => route('finance.ledger.index'),
             'cancelUrl' => route('finance.ledger.statement', $payment->supplier_id),
-            'summary' => ['Supplier' => $payment->supplier->name, 'Amount' => money($payment->amount, $payment->currency), 'Date' => fmt_date($payment->paid_on), 'Reference' => (string) $payment->reference],
+            'summary' => ['Supplier' => $payment->supplier->name, 'Amount' => money($payment->amount, $payment->currency), 'Date' => fmt_date($payment->paid_on), 'Reference' => (string) $payment->reference, 'What happens' => 'The bookings and ticket costs it paid are unpaid again.'],
         ]);
     }
 
@@ -97,7 +97,8 @@ class SupplierPaymentController extends Controller
             'payment' => $payment,
             'currencies' => Currency::codes(),
             'methods' => Lookup::options('payment_methods', $payment->method),
-            'bookings' => Booking::query()->where('supplier_id', $supplier->id)->latest()->limit(200)->get(),
+            // Older bookings this payment already settles stay in the list, so saving the form does not unlink them.
+            'bookings' => Booking::query()->where('supplier_id', $supplier->id)->latest()->limit(200)->get()->merge($payment->bookings),
             'selected' => $payment->exists ? $payment->bookings->pluck('id')->all() : [],
         ]);
     }

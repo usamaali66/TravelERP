@@ -34,6 +34,10 @@ class StorePublicInquiryRequest extends FormRequest
             'phone' => ['nullable', 'required_without:email', 'string', 'max:40'],
             'message' => ['nullable', 'string', 'max:5000'],
             'source_url' => ['nullable', 'url', 'max:500'],
+            'departure' => ['nullable', 'string', 'max:120'],
+            'destination' => ['nullable', 'string', 'max:120'],
+            'departure_date' => ['nullable', 'date'],
+            'return_date' => ['nullable', 'date'],
         ];
     }
 }

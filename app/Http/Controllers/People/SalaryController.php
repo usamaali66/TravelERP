@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Salary;
 use App\Models\User;
 use App\Services\Payroll\PayrollService;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Services\Payroll\SalarySlipPdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,7 +20,10 @@ use Illuminate\View\View;
  */
 class SalaryController extends Controller
 {
-    public function __construct(private readonly PayrollService $payroll) {}
+    public function __construct(
+        private readonly PayrollService $payroll,
+        private readonly SalarySlipPdf $slipPdf,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -39,9 +42,11 @@ class SalaryController extends Controller
 
     public function create(Request $request): View
     {
+        // dd("fuck");
         $people = User::query()->active()->visibleTo($this->user(), 'salary')->orderBy('name')->pluck('name', 'id');
         $month = (string) $request->query('month', company_today()->subMonthNoOverflow()->format('Y-m'));
         $person = $request->filled('user') ? $this->person((int) $request->query('user')) : null;
+        // dd($preview = $person ? $this->payroll->preview($person, ...$this->period($month)) : null);
 
         return view('people.salaries.create', [
             'people' => $people,
@@ -90,9 +95,7 @@ class SalaryController extends Controller
 
     public function print(int $id): Response
     {
-        $salary = $this->find($id)->load(['lines', 'user']);
-
-        return Pdf::loadView('pdf.salary', ['salary' => $salary])->download('salary-'.str($salary->user->name)->slug().'-'.$salary->year.'-'.str_pad((string) $salary->month, 2, '0', STR_PAD_LEFT).'.pdf');
+        return $this->slipPdf->download($this->find($id));
     }
 
     public function delete(int $id): View

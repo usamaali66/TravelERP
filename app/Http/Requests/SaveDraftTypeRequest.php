@@ -63,7 +63,7 @@ class SaveDraftTypeRequest extends FormRequest
     /**
      * Turn the text lines into the fields_schema array.
      *
-     * @return list<array{key: string, label: string, type: string, required: bool, options?: list<string>, prefill?: string}>
+     * @return list<array{key: string, label: string, type: string, required: bool, options?: list<string>, prefill?: string, template?: string}>
      */
     public static function parse(string $text): array
     {
@@ -86,6 +86,9 @@ class SaveDraftTypeRequest extends FormRequest
             foreach ($flags as $flag) {
                 if (str_starts_with($flag, 'prefill:')) {
                     $field['prefill'] = substr($flag, 8);
+                }
+                if (str_starts_with($flag, 'template:')) {
+                    $field['template'] = trim(substr($flag, 9));
                 }
             }
 

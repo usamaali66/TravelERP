@@ -2,11 +2,15 @@
 
 namespace App\Notifications;
 
+use App\Enums\DiscordChannel;
+use App\Models\User;
+use App\Notifications\Channels\DiscordNotificationChannel;
 use Illuminate\Notifications\Notification;
 
 /**
  * One class for every in-app notification (the bell). The "kind" tells them apart:
- * due_payment_alert, flight_reminder, followup_overdue, inquiry_assigned, target_approaching, follow_up_assigned.
+ * due_payment_alert, flight_reminder, followup_overdue, inquiry_assigned, booking_assigned, target_approaching, follow_up_assigned.
+ * Each kind is also posted to its Discord channel (DISCORD_CHANNELS).
  */
 class PortalNotification extends Notification
 {
@@ -18,6 +22,8 @@ class PortalNotification extends Notification
 
     public const INQUIRY_ASSIGNED = 'inquiry_assigned';
 
+    public const BOOKING_ASSIGNED = 'booking_assigned';
+
     public const TARGET_APPROACHING = 'target_approaching';
 
     public const FOLLOWUP_ASSIGNED = 'follow_up_assigned';
@@ -28,12 +34,38 @@ class PortalNotification extends Notification
         self::FLIGHT_REMINDER => ['Flight reminder', 'plane', 'tile-info'],
         self::FOLLOWUP_OVERDUE => ['Follow-up overdue', 'phone', 'tile-danger'],
         self::INQUIRY_ASSIGNED => ['Inquiry assigned', 'inbox', 'tile-info'],
+        self::BOOKING_ASSIGNED => ['File assigned', 'plane', 'tile-info'],
         self::TARGET_APPROACHING => ['Target approaching', 'target', 'tile-success'],
         self::FOLLOWUP_ASSIGNED => ['Follow-up assigned', 'phone', 'tile-warning'],
     ];
 
     /**
+     * Discord channel of each kind. Flight reminders are left out: ReminderService posts them itself.
+     *
+     * @var array<string, DiscordChannel>
+     */
+    public const DISCORD_CHANNELS = [
+        self::DUE_PAYMENT => DiscordChannel::SalesTeam,
+        self::FOLLOWUP_OVERDUE => DiscordChannel::SalesTeam,
+        self::INQUIRY_ASSIGNED => DiscordChannel::SalesTeam,
+        self::BOOKING_ASSIGNED => DiscordChannel::SalesTeam,
+        self::TARGET_APPROACHING => DiscordChannel::SalesTeam,
+        self::FOLLOWUP_ASSIGNED => DiscordChannel::SalesTeam,
+    ];
+
+    /** @var array<string, string> */
+    private const DISCORD_ICONS = [
+        self::DUE_PAYMENT => '💷',
+        self::FOLLOWUP_OVERDUE => '🔴',
+        self::INQUIRY_ASSIGNED => '📩',
+        self::BOOKING_ASSIGNED => '📁',
+        self::TARGET_APPROACHING => '🎯',
+        self::FOLLOWUP_ASSIGNED => '📞',
+    ];
+
+    /**
      * @param  array<string, mixed>  $extra  free data (e.g. booking_id, day) used to keep notifications unique
+     * @param  bool  $postToDiscord  false when the same event is already posted for another recipient
      */
     public function __construct(
         public readonly string $kind,
@@ -41,6 +73,7 @@ class PortalNotification extends Notification
         public readonly string $message,
         public readonly ?string $url = null,
         public readonly array $extra = [],
+        public readonly bool $postToDiscord = true,
     ) {}
 
     /**
@@ -48,7 +81,22 @@ class PortalNotification extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['database'];
+        return $this->discordChannel() !== null ? ['database', DiscordNotificationChannel::class] : ['database'];
+    }
+
+    public function discordChannel(): ?DiscordChannel
+    {
+        return $this->postToDiscord ? (self::DISCORD_CHANNELS[$this->kind] ?? null) : null;
+    }
+
+    /**
+     * "@jenny 💷 **Payment due** · Call YFHL41 and collect GBP 500.00" and the portal link.
+     */
+    public function toDiscord(User $notifiable): string
+    {
+        $line = $notifiable->discordMention().' '.(self::DISCORD_ICONS[$this->kind] ?? '🔔').' **'.$this->title.'** · '.$this->message;
+
+        return $this->url !== null ? $line."\n<".$this->url.'>' : $line;
     }
 
     /**

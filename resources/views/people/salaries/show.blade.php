@@ -1,11 +1,11 @@
 @extends('layouts.app')
-@section('title', 'Salary slip · '.$salary->user?->name.' · '.$salary->periodLabel())
+@section('title', 'Salary slip · '.$salary->employeeName().' · '.$salary->periodLabel())
 
 @section('content')
-    <x-page-header :title="$salary->user?->name.' · '.$salary->periodLabel()"
+    <x-page-header :title="$salary->employeeName().' · '.$salary->periodLabel()"
         :crumbs="($own ?? false) ? ['My salary' => route('people.my-salary.index'), $salary->periodLabel() => null] : ['Salary slips' => route('people.salaries.index'), $salary->periodLabel() => null]">
+        <x-button variant="secondary" icon="print" :href="route(($own ?? false) ? 'people.my-salary.print' : 'people.salaries.print', $salary->id)" data-no-bar>Print / PDF</x-button>
         @unless ($own ?? false)
-            <x-button variant="secondary" icon="print" :href="route('people.salaries.print', $salary->id)" data-no-bar>Print / PDF</x-button>
             @perm('salary', 'delete')
                 <x-button variant="danger" icon="trash" :href="route('people.salaries.delete', $salary->id)">Delete slip</x-button>
             @endperm
