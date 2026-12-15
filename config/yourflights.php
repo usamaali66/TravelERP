@@ -40,6 +40,12 @@ TERMS;
 
 return [
 
+    /* The From addresses the client asked for. The mail account on the server must be allowed to send as them. */
+    'mail_from' => [
+        'drafts' => env('MAIL_FROM_BOOKINGS', 'bookings@yourflighthub.co.uk'),
+        'receipts' => env('MAIL_FROM_NOREPLY', 'noreply@yourflighthub.co.uk'),
+    ],
+
     /*
     | Settings: key => [default, type, group, label].
     | Types: string, text, int, decimal, bool, time, image.
@@ -228,6 +234,8 @@ return [
         'new_leads' => env('DISCORD_WEBHOOK_NEW_LEADS'),
         'fines' => env('DISCORD_WEBHOOK_FINES'),
         'attendance' => env('DISCORD_WEBHOOK_ATTENDANCE'),
+        'follow_ups' => env('DISCORD_WEBHOOK_FOLLOW_UPS'),
+        'due_date' => env('DISCORD_WEBHOOK_DUE_DATE'),
     ],
     'document_disk' => env('DOCUMENT_DISK', 'local'),
     'cloudinary_url' => env('CLOUDINARY_URL'),

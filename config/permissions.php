@@ -150,6 +150,8 @@ return [
 
         // Bank reconciliation
         'finance.bank-imports.preview' => ['bank_reconciliation', 'create'],
+        'finance.bank-supplier-payments.create' => [['bank_reconciliation', 'create'], ['supplier_ledger', 'create']],
+        'finance.bank-supplier-payments.store' => [['bank_reconciliation', 'create'], ['supplier_ledger', 'create']],
         'finance.bank-lines.match' => ['bank_reconciliation', 'update'],
         'finance.bank-lines.unmatch' => ['bank_reconciliation', 'update'],
         'finance.bank-lines.dispute' => ['bank_reconciliation', 'update'],

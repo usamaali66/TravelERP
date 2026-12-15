@@ -38,6 +38,7 @@ class StorePublicInquiryRequest extends FormRequest
             'destination' => ['nullable', 'string', 'max:120'],
             'departure_date' => ['nullable', 'date'],
             'return_date' => ['nullable', 'date'],
+            'passengers_count' => ['nullable', 'integer', 'min:1', 'max:99'],
         ];
     }
 }

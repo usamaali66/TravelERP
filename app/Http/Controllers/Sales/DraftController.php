@@ -153,9 +153,11 @@ class DraftController extends Controller
     public function email(int $id): RedirectResponse
     {
         $draft = $this->find($id);
-        $this->drafts->email($draft);
+        $sent = $this->drafts->email($draft);
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Draft e-mailed to '.$draft->booking->email]);
+        return back()->with('toast', $sent
+            ? ['type' => 'success', 'message' => 'Draft e-mailed to '.$draft->booking->email]
+            : ['type' => 'error', 'message' => blank($draft->booking->email) ? 'This booking has no e-mail address.' : 'The e-mail could not be sent. Check the mail settings.']);
     }
 
     public function delete(int $id): View

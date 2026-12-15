@@ -2,6 +2,19 @@
 
 All notable changes. When the client asks for a change: follow `docs/ADJUSTING.md`, add a test, update `docs/REQUIREMENTS.md` and add a line here.
 
+## Client changes — 2026-12-15
+
+- **Dashboard:** bookings target and profit target are shown together; Due-date alerts (overdue, due today, due soon) and Booking Pipeline swapped places.
+- **Inquiries:** number of passengers, and an Agent filter for management.
+- **Follow-ups:** messages to the #follow-ups Discord channel when a call is set and when its time arrives (`php artisan followups:remind`, every minute); Agent filter on the follow-up page.
+- **Booking stages:** agents can only move a booking into Issued; the Admin, managers and team leaders move files both ways.
+- **Performance page:** bookings, sales and profit (board and graphs) now count by issue date, the same as the targets.
+- **Clear files:** clearing a file (commission given) keeps its issue date, and its profit still counts towards that month's target and profit. The update puts back issue dates that clearing had overwritten.
+- **Due dates:** messages to the #due-date Discord channel when a date is set, on the day, and daily while overdue (`php artisan duedates:remind`).
+- **E-mail:** payment receipts (from noreply@) and booking drafts (from bookings@) are sent at once instead of waiting in the queue; the screen says when one could not be sent. A mail server still has to be set in `.env`.
+- **Supplier payments:** new button on Bank reconciliation.
+- **Icon:** a globe with a crossing plane replaces the plain plane on the portal mark and the browser tab.
+
 ## Client changes — 2026-12-12
 
 - **Inquiries:** "Add inquiry" button and form; stages are now Intake, Engaged, Converted (old Closed inquiries became Engaged).

@@ -275,3 +275,39 @@ test('followups:flag-overdue notifies the agent and their manager once', functio
         ->and($leader->notifications()->count())->toBe(1)
         ->and($agent->notifications()->first()->data['kind'])->toBe(PortalNotification::FOLLOWUP_OVERDUE);
 })->group('FUP-06');
+
+test('All lists every inquiry for management, and the agent filter narrows it to one agent', function () {
+    actingAsRole('creator');
+    [$first, $second] = [userWithRole('agent'), userWithRole('agent')];
+    Inquiry::factory()->create(['name' => 'Lead Of First', 'assigned_to' => $first->id]);
+    Inquiry::factory()->create(['name' => 'Lead Of Second', 'assigned_to' => $second->id]);
+    Inquiry::factory()->create(['name' => 'Lead Of Nobody', 'assigned_to' => null]);
+
+    $this->get(route('sales.inquiries.index', ['filter' => 'all']))->assertOk()
+        ->assertSee('Lead Of First')->assertSee('Lead Of Second')->assertSee('Lead Of Nobody')->assertSee('All agents');
+
+    $this->get(route('sales.inquiries.index', ['filter' => 'all', 'agent' => $second->id]))->assertOk()
+        ->assertSee('Lead Of Second')->assertDontSee('Lead Of First')->assertDontSee('Lead Of Nobody');
+})->group('FUP-11');
+
+test('an agent has no agent filter and cannot use it to see someone else\'s inquiries', function () {
+    $agent = actingAsRole('agent');
+    $other = userWithRole('agent');
+    Inquiry::factory()->create(['name' => 'Somebody Else', 'assigned_to' => $other->id]);
+
+    $this->get(route('sales.inquiries.index', ['agent' => $other->id]))->assertOk()
+        ->assertDontSee('Somebody Else')->assertDontSee('All agents');
+})->group('FUP-11', 'SEC-08');
+
+test('the number of passengers is saved with an inquiry and shown with it', function () {
+    actingAsRole('agent');
+
+    $this->post(route('sales.inquiries.store'), inquiryInput(['passengers_count' => 3]))->assertRedirect();
+    $inquiry = Inquiry::query()->latest('id')->firstOrFail();
+    expect($inquiry->passengers_count)->toBe(3);
+
+    $this->get(route('sales.inquiries.show', $inquiry->id))->assertOk()->assertSeeInOrder(['Passengers', '3']);
+    $this->get(route('sales.inquiries.index'))->assertOk()->assertSee('Passengers');
+
+    $this->post(route('sales.inquiries.store'), inquiryInput(['passengers_count' => 0]))->assertSessionHasErrors('passengers_count');
+})->group('FUP-12');

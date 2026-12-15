@@ -129,26 +129,32 @@
                 </div>
             </section>
 
-            {{-- Right: booking pipeline, upcoming flights, payment sources --}}
+            {{-- Right: due-date alerts, upcoming flights, payment sources --}}
             <div class="operations-column">
                 <div class="operations-pair">
-                    <section class="glass-card fulfillment-card lift" data-anim="fade-up" data-anim-delay="2">
+                    <section class="glass-card due-card lift" data-anim="fade-up" data-anim-delay="2">
                         <div class="card-heading">
-                            <h2>Booking Pipeline</h2>
-                            <a class="text-link" href="{{ route('sales.bookings.index', ['list' => 'view']) }}">View all <x-icon name="arrow-right" /></a>
+                            <h2>Due-date alerts</h2>
+                            <a class="text-link" href="{{ route('sales.bookings.index', ['list' => 'view', 'overdue' => 1]) }}">View all <x-icon name="arrow-right" /></a>
                         </div>
-                        <div class="fulfillment-list">
-                            @foreach ($pipeline as $i => $row)
-                                <a class="fulfillment-row" href="{{ route('sales.bookings.index', ['list' => $row['stage'] === \App\Enums\BookingStage::Booking ? 'new' : $row['stage']->value]) }}">
-                                    <span class="icon-tile tile-{{ $row['stage']->badge() === 'info' ? 'primary' : $row['stage']->badge() }}"><x-icon :name="['plane', 'ticket', 'check'][$i]" /></span>
-                                    <span>{{ $row['stage']->label() }}</span>
-                                    <span class="progress-track"><span class="progress-fill {{ ['fill-blue', 'fill-amber', 'fill-green'][$i] }}" style="width: {{ $row['percent'] }}%; --anim-step: {{ $i * 2 }}"></span></span>
-                                    <strong data-count-to="{{ $row['count'] }}">{{ $row['count'] }}</strong>
-                                </a>
+                        <div class="due-list">
+                            @foreach ($due['groups'] as $group)
+                                <div class="due-column">
+                                <h3 class="due-group">{{ $group['label'] }} <x-badge :status="$group['total'] > 0 ? $group['tone'] : 'success'" @class(['pulse-soft' => $group['key'] === 'overdue' && $group['total'] > 0])>{{ $group['total'] }}</x-badge></h3>
+                                @forelse ($group['bookings'] as $booking)
+                                    <a class="due-row is-{{ $group['key'] }}" href="{{ route('sales.bookings.show', $booking) }}">
+                                        <strong>{{ $booking->customer_name }}</strong>
+                                        <span class="due-amount">{{ money($booking->remaining) }}</span>
+                                        <small>{{ $group['key'] === 'upcoming' ? $booking->invoice_no : 'Call '.$booking->invoice_no.' and collect' }} · {{ $booking->phone ?: 'no number' }}</small>
+                                        <small>Due {{ fmt_date($booking->due_date) }}{{ $booking->creator && $booking->creator->isNot($user) ? ' · '.$booking->creator->name : '' }}</small>
+                                    </a>
+                                @empty
+                                    <p class="muted due-empty">None.</p>
+                                @endforelse
+                                </div>
                             @endforeach
                         </div>
                     </section>
-
                     <section class="glass-card shipments-card lift" data-anim="fade-up" data-anim-delay="3">
                         <div class="card-heading">
                             <h2>Upcoming Flights</h2>
@@ -192,7 +198,7 @@
             </div>
         </div>
 
-        {{-- Today's Booking (NAV-06) and due-date alerts (NAV-09) --}}
+        {{-- Today's Booking (NAV-06) and the booking pipeline --}}
         <div class="grid-side mt">
             <section class="glass-card" data-anim="fade-up">
                 <div class="card-heading">
@@ -224,23 +230,21 @@
                 @endif
             </section>
 
-            <section class="glass-card" data-anim="fade-up" data-anim-delay="1">
+            <section class="glass-card fulfillment-card lift" data-anim="fade-up" data-anim-delay="1">
                 <div class="card-heading">
-                    <h2>Due-date alerts</h2>
-                    <x-badge :status="$due['count'] > 0 ? 'danger' : 'success'" @class(['pulse-soft' => $due['count'] > 0])>{{ $due['count'] }} overdue</x-badge>
+                    <h2>Booking Pipeline</h2>
+                    <a class="text-link" href="{{ route('sales.bookings.index', ['list' => 'view']) }}">View all <x-icon name="arrow-right" /></a>
                 </div>
-                @forelse ($due['bookings'] as $booking)
-                    <a class="flight-row" href="{{ route('sales.bookings.show', $booking) }}">
-                        <x-icon name="alert" class="text-danger" />
-                        <span>
-                            <strong>Call {{ $booking->invoice_no }} and collect {{ money($booking->remaining) }}</strong>
-                            <small>{{ $booking->customer_name }} · due {{ fmt_date($booking->due_date) }}</small>
-                        </span>
-                        <x-icon name="chevron-right" />
-                    </a>
-                @empty
-                    <p class="muted">Nothing overdue. Every partial payment is inside its due date.</p>
-                @endforelse
+                <div class="fulfillment-list">
+                    @foreach ($pipeline as $i => $row)
+                        <a class="fulfillment-row" href="{{ route('sales.bookings.index', ['list' => $row['stage'] === \App\Enums\BookingStage::Booking ? 'new' : $row['stage']->value]) }}">
+                            <span class="icon-tile tile-{{ $row['stage']->badge() === 'info' ? 'primary' : $row['stage']->badge() }}"><x-icon :name="['plane', 'ticket', 'check'][$i]" /></span>
+                            <span>{{ $row['stage']->label() }}</span>
+                            <span class="progress-track"><span class="progress-fill {{ ['fill-blue', 'fill-amber', 'fill-green'][$i] }}" style="width: {{ $row['percent'] }}%; --anim-step: {{ $i * 2 }}"></span></span>
+                            <strong data-count-to="{{ $row['count'] }}">{{ $row['count'] }}</strong>
+                        </a>
+                    @endforeach
+                </div>
             </section>
         </div>
 

@@ -212,16 +212,36 @@ class Booking extends BaseModel
     }
 
     /**
-     * Partial bookings with money still to collect whose due date has arrived.
+     * Files whose profit has been earned: Issued, and Clear (the same file after its commission was given).
+     * Month totals and targets count these by issued_at.
+     *
+     * @param  Builder<Booking>  $query
+     */
+    public function scopeIssuedOrClear(Builder $query): void
+    {
+        $query->whereIn($query->qualifyColumn('stage'), [BookingStage::Issued->value, BookingStage::Clear->value]);
+    }
+
+    /**
+     * Partial bookings with money still to collect and a date to collect it by.
+     *
+     * @param  Builder<Booking>  $query
+     */
+    public function scopeAwaitingPayment(Builder $query): void
+    {
+        $query->where('payment_type', PaymentType::Partial->value)
+            ->where('remaining', '>', 0)
+            ->whereNotNull('due_date');
+    }
+
+    /**
+     * Money still to collect whose due date has arrived.
      *
      * @param  Builder<Booking>  $query
      */
     public function scopeOverdue(Builder $query): void
     {
-        $query->where('payment_type', PaymentType::Partial->value)
-            ->where('remaining', '>', 0)
-            ->whereNotNull('due_date')
-            ->whereDate('due_date', '<=', Carbon::today(Settings::timezone())->toDateString());
+        $query->awaitingPayment()->whereDate('due_date', '<=', Carbon::today(Settings::timezone())->toDateString());
     }
 
     /**

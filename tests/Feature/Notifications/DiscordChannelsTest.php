@@ -98,7 +98,7 @@ test('a channel without a webhook posts nothing and nothing fails', function () 
     config(['yourflights.discord_webhooks.sales_team' => null]);
     app()->forgetInstance(DiscordNotifier::class);
 
-    userWithRole('agent')->notify(new PortalNotification(PortalNotification::DUE_PAYMENT, 'Payment due', 'Call YFHL1 and collect GBP 5.00'));
+    userWithRole('agent')->notify(new PortalNotification(PortalNotification::BOOKING_ASSIGNED, 'File assigned to you', 'YFHL1'));
 
     Http::assertNothingSent();
 });

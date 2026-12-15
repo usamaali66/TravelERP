@@ -23,6 +23,7 @@
                 <x-form.input name="email" type="email" label="E-mail" :value="$inquiry->email" hint="Optional." autocomplete="off" />
                 <x-form.date name="departure_date" label="Departure date" :value="$inquiry->departure_date" :required="$new" />
                 <x-form.date name="return_date" label="Return date" :value="$inquiry->return_date" hint="Leave empty for one way." />
+                <x-form.input name="passengers_count" type="number" label="Number of passengers" :value="$inquiry->passengers_count" min="1" max="99" step="1" />
                 <x-form.select name="status" label="Inquiry stage" :options="\App\Enums\InquiryStatus::options()" :value="$inquiry->status" :required="true" :placeholder="false" />
                 @if ($assignable->isNotEmpty())
                     <x-form.select name="assigned_to" label="Assigned to" :options="$assignable->all()" :value="$inquiry->assigned_to" placeholder="Unassigned" hint="The agent gets a notification." />

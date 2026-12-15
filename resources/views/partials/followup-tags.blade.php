@@ -8,13 +8,13 @@
                 'pulse-soft' => $status === \App\Enums\FollowUpStatus::Yellow && $count > 0,
                 'pulse-fast' => $status === \App\Enums\FollowUpStatus::Red && $count > 0,
             ])
-            href="{{ route('sales.followups.index', ['status' => $status->value]) }}">
+            href="{{ route('sales.followups.index', [...($keep ?? []), 'status' => $status->value]) }}">
             <i aria-hidden="true"></i>
             <span>{{ $status->label() }}</span>
             <b data-count-to="{{ $count }}">{{ $count }}</b>
         </a>
     @endforeach
     @if ($active ?? null)
-        <a class="text-link" href="{{ route('sales.followups.index') }}">Show all</a>
+        <a class="text-link" href="{{ route('sales.followups.index', $keep ?? []) }}">Show all</a>
     @endif
 </div>

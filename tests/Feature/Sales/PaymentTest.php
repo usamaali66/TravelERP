@@ -43,7 +43,7 @@ test('recording a payment recalculates the booking and queues a receipt', functi
         ->and($booking->payments()->first()->source)->toBe('teya')
         ->and($booking->payments()->first()->received_by)->toBe($agent->id);
 
-    Mail::assertQueued(PaymentReceiptMail::class);
+    Mail::assertSent(PaymentReceiptMail::class);
 })->group('PAY-03', 'PAY-06');
 
 test('a payment in another currency is stored with its rate and GBP value', function () {
@@ -109,7 +109,7 @@ test('a receipt can be resent and downloaded as PDF', function () {
     $payment = $booking->payments()->firstOrFail();
 
     $this->post(route('sales.payments.resend', $payment->id))->assertRedirect();
-    Mail::assertQueued(PaymentReceiptMail::class, 2);
+    Mail::assertSent(PaymentReceiptMail::class, 2);
 
     $this->get(route('sales.payments.receipt', $payment->id))->assertOk()->assertHeader('content-type', 'application/pdf');
 })->group('PAY-03');

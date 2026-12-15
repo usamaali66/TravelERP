@@ -202,7 +202,7 @@ test('a draft can be printed as PDF and e-mailed to the customer', function () {
     $this->get(route('sales.drafts.print', $draft->id))->assertOk()->assertHeader('content-type', 'application/pdf');
     $this->post(route('sales.drafts.email', $draft->id))->assertRedirect();
 
-    Mail::assertQueued(DraftMail::class, fn ($mail) => $mail->hasTo('customer@example.test'));
+    Mail::assertSent(DraftMail::class, fn ($mail) => $mail->hasTo('customer@example.test') && $mail->hasFrom('bookings@yourflighthub.co.uk'));
 })->group('DRF-06');
 
 test('the drafts section lists drafts in scope with filters', function () {

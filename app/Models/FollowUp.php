@@ -29,6 +29,7 @@ class FollowUp extends BaseModel
             'scheduled_at' => 'datetime',
             'completed_at' => 'datetime',
             'overdue_notified_at' => 'datetime',
+            'reminded_at' => 'datetime',
         ];
     }
 
@@ -84,6 +85,16 @@ class FollowUp extends BaseModel
             FollowUpStatus::Yellow => $query->whereNull('completed_at')->where('scheduled_at', '>=', now()),
             FollowUpStatus::Red => $query->whereNull('completed_at')->where('scheduled_at', '<', now()),
         };
+    }
+
+    public function customerName(): string
+    {
+        return (string) ($this->booking->customer_name ?? $this->inquiry->name ?? '—');
+    }
+
+    public function customerPhone(): string
+    {
+        return (string) ($this->booking->phone ?? $this->inquiry->phone ?? '');
     }
 
     public function subject(): string

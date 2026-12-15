@@ -5,7 +5,7 @@
             @if ($shellLogo !== '')
                 <img alt="" src="{{ asset('storage/'.$shellLogo) }}">
             @else
-                <x-icon name="plane" />
+                <x-icon name="globe-plane" />
             @endif
         </span>
         <span class="brand-name">{{ $shellCompany }}<small>Journeys, in motion.</small></span>

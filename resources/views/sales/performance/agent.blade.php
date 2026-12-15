@@ -9,7 +9,7 @@
     </x-page-header>
 
     <div class="order-summary-grid" data-anim-stagger>
-        <x-stat-card label="Bookings this month" :value="$figures['bookings']" icon="plane" />
+        <x-stat-card label="Issued this month" :value="$figures['bookings']" icon="plane" />
         <x-stat-card label="Profit this month" :value="$figures['profit']" icon="coins" :decimals="2" prefix="GBP " tone="success" />
         <x-stat-card label="Conversion" :value="$figures['conversion']" icon="refresh" :decimals="1" suffix="%" />
         <x-stat-card label="Calls missed" :value="$figures['followups_missed']" icon="phone" tone="danger" />

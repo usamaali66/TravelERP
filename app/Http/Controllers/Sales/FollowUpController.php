@@ -32,8 +32,12 @@ class FollowUpController extends Controller
     {
         $user = $this->user();
         $status = FollowUpStatus::tryFrom((string) $request->query('status'));
+        // Management may look at one agent's calls; the filter only narrows what the user can already see.
+        $agents = $this->inquiries->assignableUsers($user, 'followup')->pluck('name', 'id');
+        $agent = $request->integer('agent') ?: null;
+        $scoped = fn (): Builder => FollowUp::query()->visibleTo($user)->when($agent, fn (Builder $q) => $q->where('assigned_to', $agent));
 
-        $rows = FollowUp::query()->visibleTo($user)
+        $rows = $scoped()
             ->with(['assignee', 'inquiry', 'booking'])
             ->when($status, fn (Builder $q) => $q->withStatus($status))
             ->when(in_array($request->query('type'), array_column(FollowUpType::cases(), 'value'), true), fn (Builder $q) => $q->where('type', $request->query('type')))
@@ -43,8 +47,10 @@ class FollowUpController extends Controller
 
         return view('sales.followups.index', [
             'rows' => $rows,
-            'counts' => collect(FollowUpStatus::cases())->mapWithKeys(fn (FollowUpStatus $s) => [$s->value => FollowUp::query()->visibleTo($user)->withStatus($s)->count()])->all(),
+            'counts' => collect(FollowUpStatus::cases())->mapWithKeys(fn (FollowUpStatus $s) => [$s->value => $scoped()->withStatus($s)->count()])->all(),
             'active' => $status?->value,
+            'agents' => $agents,
+            'agent' => $agent,
         ]);
     }
 

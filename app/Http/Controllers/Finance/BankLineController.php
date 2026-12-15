@@ -6,6 +6,8 @@ use App\Enums\BankLineStatus;
 use App\Http\Controllers\Controller;
 use App\Models\BankAccount;
 use App\Models\BankStatementLine;
+use App\Models\SupplierPayment;
+use App\Services\Ledger\LedgerService;
 use App\Services\Reconciliation\ReconciliationMatcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +19,7 @@ use Illuminate\View\View;
  */
 class BankLineController extends Controller
 {
-    public function __construct(private readonly ReconciliationMatcher $matcher) {}
+    public function __construct(private readonly ReconciliationMatcher $matcher, private readonly LedgerService $ledger) {}
 
     public function create(Request $request): View
     {
@@ -70,13 +72,15 @@ class BankLineController extends Controller
     public function delete(int $id): View
     {
         $line = BankStatementLine::query()->findOrFail($id);
+        $supplierPayment = SupplierPayment::query()->with('supplier')->where('bank_line_id', $line->id)->first();
 
         return view('crud.delete', [
             'routeBase' => 'finance.bank-lines', 'singular' => 'Statement line', 'plural' => 'Bank reconciliation', 'titleAttribute' => 'reference',
             'record' => $line,
             'indexUrl' => route('finance.reconciliation.index'), 'cancelUrl' => route('finance.reconciliation.index'),
             'blocked' => $line->status === BankLineStatus::Matched ? 'Unmatch this line first.' : null,
-            'summary' => ['Date' => fmt_date($line->line_date), 'Amount' => money($line->amount, $line->account->currency ?? 'GBP'), 'Description' => (string) $line->description],
+            'summary' => ['Date' => fmt_date($line->line_date), 'Amount' => money($line->amount, $line->account->currency ?? 'GBP'), 'Description' => (string) $line->description,
+                ...($supplierPayment ? ['What happens' => 'The payment to '.$supplierPayment->supplier->name.' is also removed from the supplier ledger.'] : [])],
         ]);
     }
 
@@ -88,7 +92,9 @@ class BankLineController extends Controller
             return redirect()->route('finance.bank-lines.delete', $id)->with('toast', ['type' => 'error', 'message' => 'Unmatch this line first.']);
         }
 
-        $line->delete();
+        // A supplier payment made from this account goes with its line, so ledger and bank stay the same.
+        $supplierPayment = SupplierPayment::query()->where('bank_line_id', $line->id)->first();
+        $supplierPayment !== null ? $this->ledger->deletePayment($supplierPayment) : $line->delete();
 
         return $this->done('finance.reconciliation.index', 'Statement line removed');
     }

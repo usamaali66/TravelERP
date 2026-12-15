@@ -31,6 +31,8 @@
         <env name="DISCORD_WEBHOOK_NEW_LEADS" value=""/>
         <env name="DISCORD_WEBHOOK_FINES" value=""/>
         <env name="DISCORD_WEBHOOK_ATTENDANCE" value=""/>
+        <env name="DISCORD_WEBHOOK_FOLLOW_UPS" value=""/>
+        <env name="DISCORD_WEBHOOK_DUE_DATE" value=""/>
         <env name="DOCUMENT_DISK" value="local"/>
         <env name="CLOUDINARY_URL" value=""/>
         <env name="APP_TIMEZONE" value="Asia/Karachi"/>

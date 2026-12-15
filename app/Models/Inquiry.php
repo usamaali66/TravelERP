@@ -42,6 +42,7 @@ class Inquiry extends BaseModel
             'inquiry_date' => 'date',
             'departure_date' => 'date',
             'return_date' => 'date',
+            'passengers_count' => 'integer',
             'assigned_at' => 'datetime',
         ];
     }

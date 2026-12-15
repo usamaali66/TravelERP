@@ -7,6 +7,8 @@ use App\Models\FollowUp;
 use App\Models\User;
 use App\Notifications\PortalNotification;
 use App\Services\Audit\AuditLogger;
+use App\Services\Notifications\DiscordAlerts;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -18,6 +20,7 @@ class FollowUpService
     public function __construct(
         private readonly InquiryService $inquiries,
         private readonly AuditLogger $audit,
+        private readonly DiscordAlerts $discord,
     ) {}
 
     /**
@@ -39,6 +42,7 @@ class FollowUpService
         ]);
 
         $this->notifyAssignee($followUp, $actor);
+        $this->discord->followUpScheduled($followUp);
 
         return $followUp;
     }
@@ -55,7 +59,9 @@ class FollowUpService
             $this->guardAssignee($assignee, $actor);
         }
 
-        return DB::transaction(function () use ($followUp, $data, $actor, $assignee, $reassigned): FollowUp {
+        $moved = isset($data['scheduled_at']) && ! Carbon::parse($data['scheduled_at'])->equalTo($followUp->scheduled_at);
+
+        return DB::transaction(function () use ($followUp, $data, $actor, $assignee, $reassigned, $moved): FollowUp {
             $old = $followUp->assigned_to;
             $followUp->update([
                 'type' => $data['type'] ?? $followUp->type,
@@ -64,11 +70,15 @@ class FollowUpService
                 'notes' => $data['notes'] ?? $followUp->notes,
                 // A new time resets the overdue alert.
                 'overdue_notified_at' => isset($data['scheduled_at']) ? null : $followUp->overdue_notified_at,
+                'reminded_at' => $moved ? null : $followUp->reminded_at,
             ]);
 
             if ($reassigned) {
                 $this->audit->record('assigned', $followUp, ['assigned_to' => $old], ['assigned_to' => $assignee]);
                 $this->notifyAssignee($followUp, $actor);
+            }
+            if (($moved || $reassigned) && $followUp->completed_at === null) {
+                $this->discord->followUpScheduled($followUp->unsetRelation('assignee'), moved: true);
             }
 
             return $followUp;
@@ -120,6 +130,35 @@ class FollowUpService
                     }
                     $followUp->forceFill(['overdue_notified_at' => now()])->saveQuietly();
                     $count++;
+                }
+            });
+
+        return $count;
+    }
+
+    /**
+     * Post "please call now" for every open follow-up whose time has arrived. Once each; calls more than a day
+     * old are left to the overdue flag, so switching the scheduler on never floods the channel.
+     *
+     * @return int number of reminders posted
+     */
+    public function remindDue(): int
+    {
+        $count = 0;
+
+        FollowUp::query()
+            ->whereNull('completed_at')
+            ->whereNull('reminded_at')
+            ->where('scheduled_at', '<=', now())
+            ->where('scheduled_at', '>', now()->subDay())
+            ->with(['assignee', 'inquiry', 'booking'])
+            ->chunkById(100, function ($followUps) use (&$count): void {
+                foreach ($followUps as $followUp) {
+                    // Claimed first, so two runs at the same moment post once.
+                    if (FollowUp::query()->whereKey($followUp->id)->whereNull('reminded_at')->update(['reminded_at' => now()]) === 1) {
+                        $this->discord->followUpDue($followUp);
+                        $count++;
+                    }
                 }
             });
 

@@ -29,6 +29,8 @@ class CronController extends Controller
         'daily-report' => 'discord:daily-digest',
         'due-alerts' => 'payments:due-alerts',
         'followups' => 'followups:flag-overdue',
+        'followup-reminders' => 'followups:remind',
+        'due-date-reminders' => 'duedates:remind',
         'targets' => 'targets:check',
         'documents-purge' => 'documents:purge',
         'leave-rollover' => 'leave:rollover',

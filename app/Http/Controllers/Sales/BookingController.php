@@ -136,6 +136,7 @@ class BookingController extends Controller
         return view('sales.bookings.show', [
             'booking' => $booking,
             'canEditCore' => $this->bookings->canEditCore($booking, $user),
+            'stageMoves' => $this->bookings->stageMoves($booking, $user),
             'history' => AuditLog::query()->where('booking_id', $booking->id)->latest('id')->limit(100)->get(),
             'customerHistory' => $booking->customer ? $customers->history($booking->customer, $booking->id) : collect(),
             'canOpen' => fn (Booking $other) => $other->isVisibleTo($user),

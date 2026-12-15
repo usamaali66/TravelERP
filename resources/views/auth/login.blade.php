@@ -8,7 +8,7 @@
                 @if (setting('company_logo'))
                     <img alt="" src="{{ asset('storage/'.setting('company_logo')) }}">
                 @else
-                    <x-icon name="plane" />
+                    <x-icon name="globe-plane" />
                 @endif
             </span>
             <span>

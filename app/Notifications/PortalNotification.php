@@ -40,17 +40,16 @@ class PortalNotification extends Notification
     ];
 
     /**
-     * Discord channel of each kind. Flight reminders are left out: ReminderService posts them itself.
+     * Discord channel of each kind. Left out because they are posted elsewhere: flight reminders (ReminderService),
+     * assigned follow-ups and due payments (DiscordAlerts, in their own channels).
      *
      * @var array<string, DiscordChannel>
      */
     public const DISCORD_CHANNELS = [
-        self::DUE_PAYMENT => DiscordChannel::SalesTeam,
-        self::FOLLOWUP_OVERDUE => DiscordChannel::SalesTeam,
+        self::FOLLOWUP_OVERDUE => DiscordChannel::FollowUps,
         self::INQUIRY_ASSIGNED => DiscordChannel::SalesTeam,
         self::BOOKING_ASSIGNED => DiscordChannel::SalesTeam,
         self::TARGET_APPROACHING => DiscordChannel::SalesTeam,
-        self::FOLLOWUP_ASSIGNED => DiscordChannel::SalesTeam,
     ];
 
     /** @var array<string, string> */

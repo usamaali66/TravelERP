@@ -81,7 +81,7 @@ Failed jobs: `php artisan queue:failed` lists them, `php artisan queue:retry all
 **No command-line cron on the host?** Use the cron URLs instead (cron-job.org or similar). Set `CRON_KEY` in `.env`, then call
 `GET https://<portal>/api/cron/run?key=<CRON_KEY>` **every minute**. It runs the jobs below that are due (same times, from Settings)
 and then sends the queue (Discord posts and e-mails), so no queue worker or Task Scheduler is needed. `/api/cron/queue` only sends the queue;
-`/api/cron/flight-reminders`, `daily-report`, `due-alerts`, `followups`, `targets`, `documents-purge` and `leave-rollover` run one job at once.
+`/api/cron/flight-reminders`, `daily-report`, `due-alerts`, `followups`, `followup-reminders`, `due-date-reminders`, `targets`, `documents-purge` and `leave-rollover` run one job at once.
 A wrong or missing key answers 404. Use either the cron URL or the Task Scheduler below, not both.
 
 The jobs (in `routes/console.php`, times in the company time zone; reminder and digest times come from Settings):
@@ -92,6 +92,8 @@ The jobs (in `routes/console.php`, times in the company time zone; reminder and 
 | `discord:daily-digest` | daily at `discord_daily_time` (13:00) | Summary to Discord (or the log) |
 | `payments:due-alerts` | daily 08:00 | "Call YFHL41 and collect GBP 500" notifications |
 | `followups:flag-overdue` | every 5 minutes | Notifies agent and manager once when a call turns red |
+| `followups:remind` | every minute | Discord message when a follow-up's call-back time arrives |
+| `duedates:remind` | every 5 minutes, from 09:00 | Discord message on a payment's due date, and one daily list of overdue payments |
 | `targets:check` | hourly | Target alert at `target_alert_percent` |
 | `documents:purge` | daily 02:00 | Deletes files removed more than 30 days ago |
 | `leave:rollover` | 1 January 00:10 | Next year's leave balances and holiday allowance |

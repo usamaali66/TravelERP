@@ -33,6 +33,8 @@ class BookingService
 
     public const INVALID_STAGE = 'Invalid booking stage transition';
 
+    public const STAGE_LOCKED_MESSAGE = 'This booking has already been issued. Only your manager or the Admin can move it now.';
+
     /** Booking columns copied from the validated form. */
     private const FIELDS = [
         'supplier_id', 'airline_id', 'title', 'customer_name', 'phone', 'email', 'post_code', 'departure_airport',
@@ -128,6 +130,7 @@ class BookingService
             $this->payments->sendReceipt($first);
         }
         $this->discord->newBooking($booking, $user);
+        $this->announceDueDate($booking->fresh(), null);
 
         return $booking->fresh();
     }
@@ -141,7 +144,9 @@ class BookingService
             throw new OperationNotAllowed(self::LOCKED_MESSAGE);
         }
 
-        return DB::transaction(function () use ($booking, $data, $user): Booking {
+        $previousDueDate = $booking->due_date?->toDateString();
+
+        $updated = DB::transaction(function () use ($booking, $data, $user): Booking {
             $wasOverridden = (bool) $booking->exchange_rate_overridden;
             [$rate, $overridden] = $this->exchangeRate($data, $user, $booking);
             $figures = $this->calculator->calculate($data['passengers'], $data['supplier_cost_amount'], $rate, $booking->received_total);
@@ -173,6 +178,22 @@ class BookingService
 
             return $booking->fresh();
         });
+
+        $this->announceDueDate($updated, $previousDueDate);
+
+        return $updated;
+    }
+
+    /**
+     * Tell the due-date channel when a balance gets a date to be paid by, or that date moves.
+     */
+    private function announceDueDate(Booking $booking, ?string $previous): void
+    {
+        $date = $booking->due_date?->toDateString();
+
+        if ($date !== null && $date !== $previous && $booking->payment_type === PaymentType::Partial && Money::isPositive($booking->remaining)) {
+            $this->discord->paymentDueDateSet($booking, moved: $previous !== null);
+        }
     }
 
     /**
@@ -220,6 +241,21 @@ class BookingService
     }
 
     /**
+     * The moves this user may make. The Admin, managers and team leaders run the stages of the files they can see,
+     * forwards and back. Someone who only works their own files (an agent) can issue a booking and nothing after that.
+     *
+     * @return list<BookingStage>
+     */
+    public function stageMoves(Booking $booking, User $user): array
+    {
+        if (! $user->isCreator() && ! $user->scopeFor('booking')->reachesOthers() && $booking->stage !== BookingStage::Booking) {
+            return [];
+        }
+
+        return $booking->stage->allowedMoves();
+    }
+
+    /**
      * booking → issued → clear, and "move back" (clear → issued, issued/clear → booking). Nothing else.
      */
     public function moveStage(Booking $booking, BookingStage $target, User $user): Booking
@@ -229,12 +265,20 @@ class BookingService
         if (! $from->canMoveTo($target)) {
             throw ValidationException::withMessages(['stage' => self::INVALID_STAGE]);
         }
+        if (! in_array($target, $this->stageMoves($booking, $user), true)) {
+            throw new OperationNotAllowed(self::STAGE_LOCKED_MESSAGE);
+        }
 
         return DB::transaction(function () use ($booking, $from, $target, $user): Booking {
             $booking->forceFill([
                 'stage' => $target,
-                // Moving back from Clear keeps the first issue date, so the profit stays in the month it was issued.
-                'issued_at' => now(),
+                // Clear only records that the commission was given: the issue date stays, so the profit keeps counting in the
+                // month the file was issued (also when it is moved back from Clear). Back in Booking there is no issue date.
+                'issued_at' => match (true) {
+                    $target === BookingStage::Booking => null,
+                    $from === BookingStage::Booking => now(),
+                    default => $booking->issued_at ?? now(),
+                },
                 'cleared_at' => $target === BookingStage::Clear ? now() : null,
             ]);
             $booking->saveQuietly();

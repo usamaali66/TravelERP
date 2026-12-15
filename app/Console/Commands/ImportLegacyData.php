@@ -691,6 +691,7 @@ class ImportLegacyData extends Command
                 'message' => $message, 'source_url' => null, 'status' => 'intake',
                 'inquiry_date' => $day, 'departure' => $this->clip($old->departure, 120), 'destination' => $this->clip($old->destination, 120),
                 'departure_date' => $this->inquiryDate($old->checkindate), 'return_date' => $this->inquiryDate($old->checkoutdate),
+                'passengers_count' => min(99, (int) $old->adult + (int) $old->children + (int) $old->infant) ?: null,
                 'created_at' => $createdAt, 'updated_at' => $this->utc($old->updated_at),
             ]);
             DB::table('inquiry_notes')->insert(['inquiry_id' => $inquiryId, 'user_id' => null, 'body' => $message, 'created_at' => $createdAt, 'updated_at' => $createdAt]);

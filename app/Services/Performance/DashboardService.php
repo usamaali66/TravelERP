@@ -36,8 +36,8 @@ class DashboardService
         [$from, $to] = $this->month(0);
         [$previousFrom, $previousTo] = $this->month(1);
 
-        $current = $this->scoped($user)->whereBetween('issued_at', [$from, $to])->where('stage', BookingStage::Issued->value);
-        $previous = $this->scoped($user)->whereBetween('issued_at', [$previousFrom, $previousTo]);
+        $current = $this->scoped($user)->whereBetween('issued_at', [$from, $to])->issuedOrClear();
+        $previous = $this->scoped($user)->whereBetween('issued_at', [$previousFrom, $previousTo])->issuedOrClear();
 
         $sale = (string) (clone $current)->sum('sale_price');
         $profit = (string) (clone $current)->sum('profit');
@@ -94,8 +94,8 @@ class DashboardService
         [$from, $to] = $this->month(0);
         [$previousFrom, $previousTo] = $this->month(1);
 
-        $now = $this->scoped($user)->whereBetween('issued_at', [$from, $to])->where('stage', BookingStage::Issued->value);
-        $before = $this->scoped($user)->whereBetween('issued_at', [$previousFrom, $previousTo]);
+        $now = $this->scoped($user)->whereBetween('issued_at', [$from, $to])->issuedOrClear();
+        $before = $this->scoped($user)->whereBetween('issued_at', [$previousFrom, $previousTo])->issuedOrClear();
 
         $customers = (clone $now)->whereNotNull('customer_id')->distinct()->count('customer_id');
         $customersBefore = (clone $before)->whereNotNull('customer_id')->distinct()->count('customer_id');
@@ -236,18 +236,36 @@ class DashboardService
             ->all();
     }
 
+    /** Days ahead that count as "upcoming" in the due-date alerts. */
+    private const UPCOMING_DAYS = 7;
+
     /**
-     * Due-date alerts (NAV-09): count and the next five overdue bookings.
+     * Due-date alerts (NAV-09): who has to be called for a payment - overdue, due today and due soon.
+     * "count" is everything whose date has arrived (overdue and due today).
      *
-     * @return array{count: int, bookings: Collection<int, Booking>}
+     * @return array{count: int, groups: list<array{key: string, label: string, tone: string, total: int, bookings: Collection<int, Booking>}>}
      */
     public function dueAlerts(User $user): array
     {
-        $query = $this->scoped($user)->overdue();
+        $today = Carbon::today(Settings::timezone());
+        $day = $today->toDateString();
+        $query = $this->scoped($user)->awaitingPayment();
+
+        $ranges = [
+            ['overdue', 'Overdue', 'danger', (clone $query)->whereDate('due_date', '<', $day)],
+            ['today', 'Due today', 'warning', (clone $query)->whereDate('due_date', $day)],
+            ['upcoming', 'Next '.self::UPCOMING_DAYS.' days', 'info', (clone $query)->whereDate('due_date', '>', $day)->whereDate('due_date', '<=', $today->copy()->addDays(self::UPCOMING_DAYS)->toDateString())],
+        ];
 
         return [
-            'count' => (clone $query)->count(),
-            'bookings' => $query->orderBy('due_date')->limit(5)->get(),
+            'count' => $this->scoped($user)->overdue()->count(),
+            'groups' => array_map(fn (array $range): array => [
+                'key' => $range[0],
+                'label' => $range[1],
+                'tone' => $range[2],
+                'total' => (clone $range[3])->count(),
+                'bookings' => $range[3]->with('creator')->orderBy('due_date')->orderBy('id')->limit(4)->get(),
+            ], $ranges),
         ];
     }
 
@@ -332,6 +350,7 @@ class DashboardService
         $zone = Settings::timezone();
         $rows = $this->scoped($user)
             ->whereBetween('issued_at', [$monthStart->copy()->utc(), $monthStart->copy()->endOfMonth()->utc()])
+            ->issuedOrClear()
             ->get(['issued_at', 'profit']);
 
         $days = [];
@@ -349,7 +368,7 @@ class DashboardService
      */
     private function returningShare(User $user, Carbon $from, Carbon $to): float
     {
-        $period = $this->scoped($user)->whereBetween('issued_at', [$from, $to])->whereNotNull('customer_id')->where('stage', BookingStage::Issued->value);
+        $period = $this->scoped($user)->whereBetween('issued_at', [$from, $to])->whereNotNull('customer_id')->issuedOrClear();
         $total = (clone $period)->count();
 
         if ($total === 0) {

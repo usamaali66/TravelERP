@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Access\ScopeResolver;
 use App\Support\Money;
 use App\Support\Settings;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -118,11 +119,12 @@ class PerformanceService
      */
     public function figures(User $agent, Carbon $from, Carbon $to): array
     {
-        $bookings = Booking::query()->where('created_by', $agent->id)->whereBetween('created_at', [$from, $to]);
-        $count = (clone $bookings)->count();
-        $sale = (string) (clone $bookings)->sum('sale_price');
-        $profit = (string) (clone $bookings)->sum('profit');
-        $converted = (clone $bookings)->whereNotNull('inquiry_id')->count();
+        $issued = $this->issued($agent, $from, $to);
+        $count = (clone $issued)->count();
+        $sale = (string) (clone $issued)->sum('sale_price');
+        $profit = (string) (clone $issued)->sum('profit');
+        // Conversion is about inquiries becoming bookings, so it goes by the day the booking was made.
+        $converted = Booking::query()->where('created_by', $agent->id)->whereNotNull('inquiry_id')->whereBetween('created_at', [$from, $to])->count();
         $inquiries = Inquiry::query()->where('assigned_to', $agent->id)->whereBetween('created_at', [$from, $to])->count();
 
         return [
@@ -195,9 +197,19 @@ class PerformanceService
         return ['labels' => $labels, 'values' => $values, 'target' => $target];
     }
 
+    /**
+     * The agent's files issued in the period (Issued, or Clear since), the same rule the targets use.
+     *
+     * @return Builder<Booking>
+     */
+    private function issued(User $agent, Carbon $from, Carbon $to): Builder
+    {
+        return Booking::query()->where('created_by', $agent->id)->issuedOrClear()->whereBetween('issued_at', [$from, $to]);
+    }
+
     private function value(User $agent, string $metric, Carbon $from, Carbon $to): string
     {
-        $query = Booking::query()->where('created_by', $agent->id)->whereBetween('created_at', [$from, $to]);
+        $query = $this->issued($agent, $from, $to);
 
         return match ($metric) {
             'bookings' => (string) $query->count(),

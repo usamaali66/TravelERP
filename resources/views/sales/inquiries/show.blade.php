@@ -43,6 +43,7 @@
                     <div><dt>Destination</dt><dd>{{ $inquiry->destination ?: '—' }}</dd></div>
                     <div><dt>Departure date</dt><dd>{{ fmt_date($inquiry->departure_date) }}</dd></div>
                     <div><dt>Return date</dt><dd>{{ fmt_date($inquiry->return_date) }}</dd></div>
+                    <div><dt>Passengers</dt><dd>{{ $inquiry->passengers_count ?? '—' }}</dd></div>
                 </dl>
             </x-card>
             <x-card title="Notes" id="inquiry-notes">

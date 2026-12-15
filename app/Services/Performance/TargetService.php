@@ -2,7 +2,6 @@
 
 namespace App\Services\Performance;
 
-use App\Enums\BookingStage;
 use App\Models\AgentTarget;
 use App\Models\Booking;
 use App\Models\User;
@@ -33,7 +32,7 @@ class TargetService
      * Target, achieved so far, remaining and percent for one user in one month.
      *
      * @return array{target: ?AgentTarget, target_profit: ?string, target_bookings: ?int, profit: string, bookings: int,
-     *               remaining_profit: ?string, remaining_bookings: ?int, percent: float, reached: bool}
+     *               remaining_profit: ?string, remaining_bookings: ?int, percent: float, profit_percent: float, bookings_percent: float, reached: bool}
      */
     public function progress(User $user, ?Carbon $month = null): array
     {
@@ -43,7 +42,7 @@ class TargetService
         $target = $this->inForce($user->id, $month->copy()->endOfMonth());
 
         $bookings = Booking::query()->where('created_by', $user->id)->whereBetween('issued_at', [$from, $to])
-            ->where('stage', BookingStage::Issued->value);
+            ->issuedOrClear();
         $profit = Money::round((string) (clone $bookings)->sum('profit'));
         $count = (clone $bookings)->count();
 
@@ -66,6 +65,9 @@ class TargetService
             'remaining_profit' => $targetProfit === null ? null : Money::round(Money::max('0', Money::sub($targetProfit, $profit))),
             'remaining_bookings' => $targetBookings === null ? null : max(0, $targetBookings - $count),
             'percent' => max(0.0, $percent),
+            // Each target on its own, for the strip that shows both.
+            'profit_percent' => $targetProfit !== null && Money::isPositive($targetProfit) ? max(0.0, (float) Money::percent($profit, $targetProfit)) : 0.0,
+            'bookings_percent' => $targetBookings !== null && $targetBookings > 0 ? round($count / $targetBookings * 100, 1) : 0.0,
             'reached' => $percent >= 100,
         ];
     }

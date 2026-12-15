@@ -22,6 +22,8 @@ Schedule::command('flights:remind')->dailyAt($time('flight_reminder_time', '09:0
 Schedule::command('discord:daily-digest')->dailyAt($time('discord_daily_time', '13:00'))->timezone($zone)->withoutOverlapping();
 Schedule::command('payments:due-alerts')->dailyAt('08:00')->timezone($zone)->withoutOverlapping();
 Schedule::command('followups:flag-overdue')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('followups:remind')->everyMinute()->withoutOverlapping();
+Schedule::command('duedates:remind')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('targets:check')->hourly()->withoutOverlapping();
 Schedule::command('documents:purge')->dailyAt('02:00')->timezone($zone)->withoutOverlapping();
 Schedule::command('leave:rollover')->yearlyOn(1, 1, '00:10')->timezone($zone)->withoutOverlapping();

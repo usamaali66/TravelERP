@@ -26,7 +26,7 @@ class InquiryService
     ) {}
 
     /** Inquiry details copied from the validated form. */
-    private const DETAILS = ['inquiry_date', 'name', 'phone', 'email', 'departure', 'destination', 'departure_date', 'return_date', 'message'];
+    private const DETAILS = ['inquiry_date', 'name', 'phone', 'email', 'departure', 'destination', 'departure_date', 'return_date', 'passengers_count', 'message'];
 
     /**
      * People the user may assign inquiries to: team scope = their team, all = every active user.

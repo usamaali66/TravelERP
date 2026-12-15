@@ -3,6 +3,7 @@
 use App\Http\Controllers\Finance\BankAccountController;
 use App\Http\Controllers\Finance\BankImportController;
 use App\Http\Controllers\Finance\BankLineController;
+use App\Http\Controllers\Finance\BankSupplierPaymentController;
 use App\Http\Controllers\Finance\BankWithdrawalController;
 use App\Http\Controllers\Finance\ExchangeRateController;
 use App\Http\Controllers\Finance\LedgerController;
@@ -45,6 +46,7 @@ Route::crud('bank-imports', BankImportController::class, ['only' => ['create', '
 Route::post('bank-imports/preview', [BankImportController::class, 'preview'])->name('bank-imports.preview');
 Route::crud('bank-lines', BankLineController::class, ['only' => ['create', 'store', 'delete', 'destroy']]);
 Route::crud('bank-withdrawals', BankWithdrawalController::class, ['only' => ['create', 'store']]);
+Route::crud('bank-supplier-payments', BankSupplierPaymentController::class, ['only' => ['create', 'store']]);
 Route::post('bank-lines/{id}/match', [BankLineController::class, 'match'])->whereNumber('id')->name('bank-lines.match');
 Route::post('bank-lines/{id}/unmatch', [BankLineController::class, 'unmatch'])->whereNumber('id')->name('bank-lines.unmatch');
 Route::post('bank-lines/{id}/dispute', [BankLineController::class, 'dispute'])->whereNumber('id')->name('bank-lines.dispute');

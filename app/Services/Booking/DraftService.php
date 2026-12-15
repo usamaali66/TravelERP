@@ -179,8 +179,12 @@ class DraftService
 
     public function email(BookingDraft $draft): bool
     {
+        if (blank($draft->booking->email)) {
+            return false;
+        }
+
         try {
-            Mail::to($draft->booking->email)->queue(new DraftMail($draft));
+            Mail::to($draft->booking->email)->sendNow(new DraftMail($draft));
 
             return true;
         } catch (Throwable $e) {

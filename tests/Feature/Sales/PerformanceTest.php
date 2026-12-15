@@ -1,13 +1,17 @@
 <?php
 
+use App\Enums\BookingStage;
 use App\Enums\InquiryStatus;
 use App\Models\AgentTarget;
 use App\Models\Booking;
 use App\Models\Inquiry;
 use App\Models\User;
+use App\Services\Payroll\PayrollService;
+use App\Services\Performance\DashboardService;
 use App\Services\Performance\PerformanceService;
 use App\Services\Performance\TargetService;
 use App\Support\Settings;
+use Illuminate\Support\Carbon;
 
 /*
 | Performance board, conversions, graphs and targets (section 12). Visibility is the key rule.
@@ -42,8 +46,9 @@ test('a team leader sees their team only and a manager sees all agents', functio
 test('board figures: bookings, conversion, sale, profit and margin', function () {
     $agent = userWithRole('agent');
     $inquiries = collect(range(1, 4))->map(fn ($i) => Inquiry::query()->create(['name' => "Lead {$i}", 'status' => InquiryStatus::Intake, 'assigned_to' => $agent->id]));
-    Booking::factory()->ownedBy($agent)->create(['sale_price' => '800.00', 'profit' => '150.00', 'inquiry_id' => $inquiries[0]->id]);
-    Booking::factory()->ownedBy($agent)->create(['sale_price' => '200.00', 'profit' => '50.00']);
+    Booking::factory()->ownedBy($agent)->stage(BookingStage::Issued)->create(['sale_price' => '800.00', 'profit' => '150.00', 'inquiry_id' => $inquiries[0]->id, 'issued_at' => now()]);
+    Booking::factory()->ownedBy($agent)->stage(BookingStage::Clear)->create(['sale_price' => '200.00', 'profit' => '50.00', 'issued_at' => now()]);
+    Booking::factory()->ownedBy($agent)->create(['sale_price' => '999.00', 'profit' => '99.00']); // not issued yet: nothing earned
 
     $service = app(PerformanceService::class);
     [$from, $to] = $service->range('month');
@@ -61,7 +66,7 @@ test('board figures: bookings, conversion, sale, profit and margin', function ()
 test('the board sorts by any column and highlights the top and bottom performers from the settings', function () {
     Settings::set('top_performers_count', 1);
     foreach (['Ann' => '100.00', 'Ben' => '400.00', 'Cal' => '300.00', 'Dee' => '200.00'] as $name => $profit) {
-        Booking::factory()->ownedBy(userWithRole('agent', ['name' => $name]))->create(['sale_price' => '900.00', 'profit' => $profit]);
+        Booking::factory()->ownedBy(userWithRole('agent', ['name' => $name]))->stage(BookingStage::Issued)->create(['sale_price' => '900.00', 'profit' => $profit, 'issued_at' => now()]);
     }
     $agents = User::query()->whereIn('name', ['Ann', 'Ben', 'Cal', 'Dee'])->get();
     $service = app(PerformanceService::class);
@@ -94,6 +99,21 @@ test('the graph has one point per day for a month and one per month for 6 months
         ->and(count($service->graph($agent, 'year', 'bookings')['labels']))->toBe(12);
 })->group('GRF-01', 'GRF-02');
 
+test('the performance board and graph count a file in the month it was issued, not the month it was booked', function () {
+    $this->travelTo(Carbon::parse('2026-04-10 12:00:00', company_tz()));
+    $agent = userWithRole('agent');
+    Booking::factory()->ownedBy($agent)->stage(BookingStage::Issued)->create([
+        'profit' => '150.00', 'created_at' => '2026-03-20 12:00:00', 'issued_at' => '2026-04-02 12:00:00',
+    ]);
+    $service = app(PerformanceService::class);
+
+    $april = $service->figures($agent, ...$service->range('month'));
+    $march = $service->figures($agent, ...$service->range('last_month'));
+    expect($april['bookings'])->toBe(1)->and($april['profit'])->toBe('150.00')
+        ->and($march['bookings'])->toBe(0)->and($march['profit'])->toBe('0.00')
+        ->and($service->graph($agent, '6months', 'profit')['values'])->toBe([0.0, 0.0, 0.0, 0.0, 0.0, 150.0]);
+})->group('PRF-01', 'GRF-02', 'TGT-05');
+
 test('the target line uses the target in force in each month', function () {
     $agent = userWithRole('agent');
     $start = company_today()->startOfMonth();
@@ -121,10 +141,29 @@ test('the creator sets targets, agents cannot, and a change keeps the history', 
     $this->assertDatabaseHas('audit_logs', ['event' => 'created', 'auditable_type' => (new AgentTarget)->getMorphClass()]);
 })->group('TGT-02', 'TGT-04');
 
+test('a cleared file keeps counting for the month it was issued, not the month it was cleared', function () {
+    $this->travelTo(Carbon::parse('2026-03-20 12:00:00', company_tz()));
+    $leader = actingAsRole('team-leader');
+    $agent = userWithRole('agent', ['reports_to_id' => $leader->id]);
+    $booking = Booking::factory()->ownedBy($agent)->create(['profit' => '150.00']);
+    $url = route('sales.bookings.stage', $booking->id);
+    $targets = app(TargetService::class);
+
+    $this->post($url, ['stage' => 'issued'])->assertSessionHasNoErrors();
+    $this->travelTo(Carbon::parse('2026-04-05 12:00:00', company_tz()));
+    $this->post($url, ['stage' => 'clear'])->assertSessionHasNoErrors();
+
+    $march = $targets->progress($agent, Carbon::parse('2026-03-01', company_tz()));
+    $april = $targets->progress($agent, Carbon::parse('2026-04-01', company_tz()));
+    expect($march['profit'])->toBe('150.00')->and($march['bookings'])->toBe(1)
+        ->and($april['profit'])->toBe('0.00')->and($april['bookings'])->toBe(0)
+        ->and(app(PayrollService::class)->monthProfit($agent, 2026, 3))->toBe('150.00');
+})->group('TGT-03', 'BKG-19');
+
 test('the target strip shows target, achieved, remaining and progress', function () {
     $agent = actingAsRole('agent');
     AgentTarget::query()->create(['user_id' => $agent->id, 'effective_from' => company_today()->startOfMonth()->toDateString(), 'target_profit_gbp' => '600.00']);
-    Booking::factory()->ownedBy($agent)->create(['profit' => '150.00']);
+    Booking::factory()->ownedBy($agent)->stage(BookingStage::Issued)->create(['profit' => '150.00', 'issued_at' => now()]);
 
     $progress = app(TargetService::class)->progress($agent);
     expect($progress['profit'])->toBe('150.00')->and($progress['remaining_profit'])->toBe('450.00')->and($progress['percent'])->toBe(25.0);
@@ -151,3 +190,49 @@ test('dashboard widgets only count the user\'s own bookings for an agent', funct
 
     $this->get(route('dashboard'))->assertOk()->assertSee('My Today Customer')->assertDontSee('Hidden Customer')->assertDontSee('Designations');
 })->group('NAV-06', 'SEC-08');
+
+test('the due-date alerts list who is overdue, due today and due soon, above the flights', function () {
+    actingAsRole('creator');
+    $file = fn (string $name, int $days) => Booking::factory()->create([
+        'customer_name' => $name, 'sale_price' => '900.00', 'received_total' => '500.00', 'remaining' => '400.00',
+        'due_date' => company_today()->addDays($days)->toDateString(), 'phone' => '07000 111222',
+    ]);
+    $file('Late Payer', -3);
+    $file('Today Payer', 0);
+    $file('Soon Payer', 4);
+    $file('Far Payer', 30);
+
+    $alerts = app(DashboardService::class)->dueAlerts(auth()->user());
+
+    expect(collect($alerts['groups'])->mapWithKeys(fn (array $group) => [$group['key'] => $group['bookings']->pluck('customer_name')->all()])->all())
+        ->toBe(['overdue' => ['Late Payer'], 'today' => ['Today Payer'], 'upcoming' => ['Soon Payer']])
+        ->and($alerts['count'])->toBe(2);
+
+    $this->get(route('dashboard'))->assertOk()
+        ->assertSeeInOrder(['Due-date alerts', 'Late Payer', '07000 111222', 'Today Payer', 'Soon Payer', 'Upcoming Flights', 'Booking Pipeline'])
+        ->assertDontSee('Far Payer</strong>', false);
+})->group('NAV-09');
+
+test('the target strip shows the bookings target and the profit target together', function () {
+    $agent = actingAsRole('agent');
+    AgentTarget::query()->create(['user_id' => $agent->id, 'effective_from' => company_today()->startOfMonth()->toDateString(), 'target_profit_gbp' => '600.00', 'target_bookings' => 8]);
+    Booking::factory()->ownedBy($agent)->stage(BookingStage::Issued)->create(['profit' => '150.00', 'issued_at' => now()]);
+
+    $this->get(route('dashboard'))->assertOk()
+        ->assertSeeInOrder(['Bookings target', '8 bookings', '1 booking', '7 bookings', 'Profit target', 'GBP 600.00', 'GBP 150.00', 'GBP 450.00']);
+})->group('TGT-03');
+
+test('the update puts back the issue date that clearing a file had overwritten', function () {
+    $agent = userWithRole('agent');
+    $cleared = Booking::factory()->ownedBy($agent)->stage(BookingStage::Clear)->create(['issued_at' => '2026-04-05 12:00:00']);
+    $cleared->stageLogs()->create(['from_stage' => BookingStage::Booking, 'to_stage' => BookingStage::Issued, 'user_id' => $agent->id])
+        ->forceFill(['created_at' => '2026-03-20 12:00:00'])->saveQuietly();
+    $imported = Booking::factory()->ownedBy($agent)->stage(BookingStage::Clear)->create(['issued_at' => '2026-02-01 09:00:00']);
+    $backInBooking = Booking::factory()->ownedBy($agent)->create(['issued_at' => '2026-04-05 12:00:00']);
+
+    (require database_path('migrations/2026_12_15_015105_restore_issue_dates_from_stage_log.php'))->up();
+
+    expect($cleared->fresh()->issued_at->toDateTimeString())->toBe('2026-03-20 12:00:00')
+        ->and($imported->fresh()->issued_at->toDateTimeString())->toBe('2026-02-01 09:00:00')
+        ->and($backInBooking->fresh()->issued_at)->toBeNull();
+})->group('TGT-05');

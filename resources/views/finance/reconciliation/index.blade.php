@@ -7,6 +7,9 @@
         <x-button variant="secondary" icon="bank" :href="route('finance.bank-accounts.index')">Accounts</x-button>
         @perm('bank_reconciliation', 'create')
             <x-button variant="secondary" icon="wallet" :href="route('finance.bank-withdrawals.create', ['account' => $account?->id])">Withdraw money</x-button>
+            @perm('supplier_ledger', 'create')
+                <x-button variant="secondary" icon="coins" :href="route('finance.bank-supplier-payments.create', ['account' => $account?->id])">Supplier Payments</x-button>
+            @endperm
             <x-button variant="secondary" icon="plus" :href="route('finance.bank-lines.create', ['account' => $account?->id])">Manual line</x-button>
             <x-button icon="upload" :href="route('finance.bank-imports.create', ['account' => $account?->id])">Import CSV</x-button>
         @endperm
@@ -47,7 +50,7 @@
         </div>
 
         @if ($withdrawals->isNotEmpty())
-            <x-card class="mb" title="Withdrawals" :subtitle="$account->label().' · balance '.money($account->balance(), $account->currency).' (opening '.money($account->opening_balance, $account->currency).')'" :flush="true" id="withdrawals">
+            <x-card class="mb" title="Withdrawals and supplier payments" :subtitle="$account->label().' · balance '.money($account->balance(), $account->currency).' (opening '.money($account->opening_balance, $account->currency).')'" :flush="true" id="withdrawals">
                 <x-table :rows="$withdrawals" empty="No withdrawals typed yet" minWidth="560">
                     <x-slot:head><x-th>Date</x-th><x-th numeric>Amount</x-th><x-th>What it was for</x-th><x-th>Reference</x-th><x-th><span class="sr-only">Actions</span></x-th></x-slot:head>
                     @foreach ($withdrawals as $line)

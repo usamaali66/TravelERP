@@ -3,6 +3,9 @@
 namespace App\Services\Ledger;
 
 use App\Enums\AdjustmentDirection;
+use App\Enums\BankLineStatus;
+use App\Models\BankAccount;
+use App\Models\BankStatementLine;
 use App\Models\Booking;
 use App\Models\Supplier;
 use App\Models\SupplierAdjustment;
@@ -16,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Supplier ledger: how much is owed to each supplier and how much is left. Everything is derived
@@ -214,8 +218,13 @@ class LedgerService
     public function recordPayment(Supplier $supplier, array $data, array $bookingIds, User $actor, ?SupplierPayment $payment = null): SupplierPayment
     {
         $rate = $this->rates->rate($data['currency'], $data['paid_on'], 'currency');
+        $line = $payment?->bankLine;
 
-        return DB::transaction(function () use ($supplier, $data, $bookingIds, $actor, $payment, $rate): SupplierPayment {
+        if ($line !== null && $data['currency'] !== $line->account?->currency) {
+            throw ValidationException::withMessages(['currency' => 'This was paid from a '.$line->account?->currency.' bank account, so the currency stays '.$line->account?->currency.'.']);
+        }
+
+        return DB::transaction(function () use ($supplier, $data, $bookingIds, $actor, $payment, $rate, $line): SupplierPayment {
             $values = [
                 'supplier_id' => $supplier->id,
                 'paid_on' => $data['paid_on'],
@@ -232,9 +241,51 @@ class LedgerService
                 ? $payment = SupplierPayment::query()->create([...$values, 'created_by' => $actor->id])
                 : $payment->update($values);
 
+            // An edited bank payment moves the bank balance with it.
+            $line?->update(['line_date' => $values['paid_on'], 'amount' => Money::round(Money::sub('0', $values['amount'])), 'reference' => $values['reference']]);
+
             $payment->bookings()->sync(Booking::query()->where('supplier_id', $supplier->id)->whereIn('id', $bookingIds)->pluck('id'));
 
             return $payment;
+        });
+    }
+
+    /**
+     * Pay a supplier from a company bank account: a ledger payment in the account's currency, plus the statement
+     * line that takes the money off the balance (handled like a typed withdrawal, so a later CSV import does not
+     * count it twice).
+     *
+     * @param  array<string, mixed>  $data  amount, paid_on, reference
+     */
+    public function payFromBank(BankAccount $account, Supplier $supplier, array $data, User $actor): SupplierPayment
+    {
+        return DB::transaction(function () use ($account, $supplier, $data, $actor): SupplierPayment {
+            $line = BankStatementLine::query()->create([
+                'bank_account_id' => $account->id,
+                'line_date' => $data['paid_on'],
+                'description' => mb_substr('Supplier payment: '.$supplier->name, 0, 500),
+                'reference' => $data['reference'] ?? null,
+                'amount' => Money::round(Money::sub('0', (string) $data['amount'])),
+                'is_withdrawal' => true,
+                'status' => BankLineStatus::Unmatched,
+            ]);
+
+            $payment = $this->recordPayment($supplier, [...$data, 'currency' => $account->currency, 'method' => 'bank_transfer'], [], $actor);
+            $payment->forceFill(['bank_line_id' => $line->id])->save();
+
+            return $payment;
+        });
+    }
+
+    /**
+     * Take back a supplier payment; money paid from a bank account returns to its balance.
+     */
+    public function deletePayment(SupplierPayment $payment): void
+    {
+        DB::transaction(function () use ($payment): void {
+            $line = $payment->bankLine;
+            $payment->delete();
+            $line?->delete();
         });
     }
 

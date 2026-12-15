@@ -32,6 +32,8 @@ class InquiryController extends Controller
             ->withCount('followUps')
             ->when($filter === 'unassigned', fn (Builder $q) => $q->whereNull('assigned_to'))
             ->when($filter === 'mine', fn (Builder $q) => $q->where('assigned_to', $user->id))
+            // The agent filter only narrows what the user may already see.
+            ->when($request->integer('agent') > 0, fn (Builder $q) => $q->where('assigned_to', $request->integer('agent')))
             ->when(in_array($request->query('status'), array_column(InquiryStatus::cases(), 'value'), true), fn (Builder $q) => $q->where('status', $request->query('status')))
             ->when(trim((string) $request->query('q')) !== '', function (Builder $q) use ($request): void {
                 $like = '%'.trim((string) $request->query('q')).'%';
@@ -44,7 +46,10 @@ class InquiryController extends Controller
             ->latest('id')
             ->paginate($this->perPage($request));
 
-        return view('sales.inquiries.index', ['rows' => $rows, 'filter' => $filter, 'filters' => self::FILTERS]);
+        return view('sales.inquiries.index', [
+            'rows' => $rows, 'filter' => $filter, 'filters' => self::FILTERS,
+            'agents' => $this->inquiries->assignableUsers($user)->pluck('name', 'id'),
+        ]);
     }
 
     public function create(): View

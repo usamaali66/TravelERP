@@ -6,8 +6,7 @@
 <nav class="button-strip" aria-label="Booking actions">
     <a class="secondary-button" href="{{ route('sales.bookings.invoice', $booking->id) }}" target="_blank" rel="noopener"><x-icon name="receipt" /> Invoice</a>
     @perm('booking', 'edit')
-    {{-- dd($perm['booking']['edit']); --}}
-        @if ($next = $booking->stage->next())
+        @if (($next = $booking->stage->next()) && in_array($next, app(\App\Services\Booking\BookingService::class)->stageMoves($booking, auth()->user()), true))
             <form method="POST" action="{{ route('sales.bookings.stage', $booking->id) }}" data-stage-form>
                 @csrf
                 <input type="hidden" name="stage" value="{{ $next->value }}">

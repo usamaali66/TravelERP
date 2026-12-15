@@ -14,6 +14,8 @@ enum DiscordChannel: string
     case NewLeads = 'new_leads';
     case Fines = 'fines';
     case Attendance = 'attendance';
+    case FollowUps = 'follow_ups';
+    case DueDate = 'due_date';
 
     /**
      * The channel name as it appears in Discord, e.g. "#flight-reminders".

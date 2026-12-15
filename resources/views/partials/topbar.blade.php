@@ -14,7 +14,7 @@
             </form>
         @else
             <div class="search-trigger" aria-hidden="true">
-                <x-icon name="plane" />
+                <x-icon name="globe-plane" />
                 <span>{{ $shellCompany }}</span>
             </div>
         @endif

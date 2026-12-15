@@ -68,35 +68,20 @@
             <span class="gate-plane gate-plane-{{ $booking->stage->position() }}" aria-hidden="true"><x-icon name="plane" /></span>
         </ol>
         @perm('booking', 'edit')
-        {{-- @php
-        dd($booking->isLocked());
-        @endphp --}}
-        @if ($booking->isLocked() == false ) 
-            <div class="row">
-                @if ($prev = $booking->stage->previous())
-                    <form method="POST" action="{{ route('sales.bookings.stage', $booking->id) }}" data-stage-form>
-                        @csrf
-                        <input type="hidden" name="stage" value="{{ $prev->value }}">
-                        <x-button type="submit" variant="secondary" icon="undo">Move back to {{ $prev->label() }}</x-button>
-                    </form>
-                @endif
-                @if ($booking->stage === \App\Enums\BookingStage::Clear)
-                    <form method="POST" action="{{ route('sales.bookings.stage', $booking->id) }}" data-stage-form>
-                        @csrf
-                        <input type="hidden" name="stage" value="booking">
-                        <x-button type="submit" variant="secondary" icon="undo">Move back to Booking</x-button>
-                    </form>
-                @endif
-                @if ($next = $booking->stage->next())
-                    <form method="POST" action="{{ route('sales.bookings.stage', $booking->id) }}" data-stage-form>
-                        @csrf
-                        <input type="hidden" name="stage" value="{{ $next->value }}">
-                        <x-button type="submit" icon="arrow-right">Move to {{ $next->label() }}</x-button>
-                    </form>
-                @endif
-            </div>
-        @endif
-            
+            @if ($stageMoves !== [])
+                <div class="row">
+                    @foreach (collect($stageMoves)->sortBy(fn ($stage) => $stage->position()) as $move)
+                        @php($back = $move->position() < $booking->stage->position())
+                        <form method="POST" action="{{ route('sales.bookings.stage', $booking->id) }}" data-stage-form>
+                            @csrf
+                            <input type="hidden" name="stage" value="{{ $move->value }}">
+                            <x-button type="submit" :variant="$back ? 'secondary' : 'primary'" :icon="$back ? 'undo' : 'arrow-right'">{{ $back ? 'Move back to' : 'Move to' }} {{ $move->label() }}</x-button>
+                        </form>
+                    @endforeach
+                </div>
+            @elseif ($booking->isLocked())
+                <p class="muted">This booking is {{ strtolower($booking->stage->label()) }}. Only your manager or the Admin can move it now.</p>
+            @endif
         @endperm
     </section>
 

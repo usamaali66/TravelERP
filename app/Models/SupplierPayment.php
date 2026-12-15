@@ -30,6 +30,16 @@ class SupplierPayment extends BaseModel
         return $this->belongsTo(Supplier::class);
     }
 
+    /**
+     * The statement line that took the money out of a bank account, when it was paid from Bank reconciliation.
+     *
+     * @return BelongsTo<BankStatementLine, $this>
+     */
+    public function bankLine(): BelongsTo
+    {
+        return $this->belongsTo(BankStatementLine::class, 'bank_line_id');
+    }
+
     /** @return BelongsToMany<Booking, $this> */
     public function bookings(): BelongsToMany
     {

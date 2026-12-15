@@ -7,6 +7,7 @@ use App\Support\Settings;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
@@ -19,7 +20,7 @@ class DraftMail extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: $this->draft->type->name.' for '.$this->draft->booking->invoice_no.' · '.Settings::string('company_name', 'Your Flight Hub Ltd'));
+        return new Envelope(from: new Address(config('yourflights.mail_from.drafts'), Settings::string('company_name', 'Your Flight Hub Ltd')), subject: $this->draft->type->name.' for '.$this->draft->booking->invoice_no.' · '.Settings::string('company_name', 'Your Flight Hub Ltd'));
     }
 
     public function content(): Content

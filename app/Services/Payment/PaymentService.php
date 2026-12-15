@@ -80,7 +80,8 @@ class PaymentService
     }
 
     /**
-     * Queue the e-mail receipt. Mail problems are logged, never shown as an error.
+     * E-mail the receipt now, so it does not depend on a queue worker on the server. A mail problem is logged and
+     * reported as false; it never undoes or blocks the payment.
      */
     public function sendReceipt(BookingPayment $payment): bool
     {
@@ -91,7 +92,7 @@ class PaymentService
         }
 
         try {
-            Mail::to($booking->email)->queue(new PaymentReceiptMail($payment->fresh(['booking'])));
+            Mail::to($booking->email)->sendNow(new PaymentReceiptMail($payment->fresh(['booking'])));
 
             return true;
         } catch (Throwable $e) {

@@ -16,6 +16,13 @@
 
     <x-card :flush="true" class="c-resource">
         <x-filters placeholder="Client, mobile, e-mail, route or notes…" :reset="route('sales.inquiries.index', ['filter' => $filter])">
+            @if ($agents->isNotEmpty())
+                <label class="c-filter"><span>Agent</span>
+                    <select name="agent"><option value="">All agents</option>
+                        @foreach ($agents as $id => $name)<option value="{{ $id }}" @selected((string) request('agent') === (string) $id)>{{ $name }}</option>@endforeach
+                    </select>
+                </label>
+            @endif
             <label class="c-filter"><span>Stage</span>
                 <select name="status"><option value="">All stages</option>
                     @foreach (\App\Enums\InquiryStatus::cases() as $status)<option value="{{ $status->value }}" @selected(request('status') === $status->value)>{{ $status->label() }}</option>@endforeach
@@ -25,9 +32,9 @@
             <label class="c-filter"><span>To</span><input type="date" name="to" value="{{ request('to') }}"></label>
         </x-filters>
 
-        <x-table :rows="$rows" empty="No inquiries here" emptyText="Add an inquiry, or wait for one from the website." minWidth="1040" class="dense-table inquiry-table">
+        <x-table :rows="$rows" empty="No inquiries here" emptyText="Add an inquiry, or wait for one from the website." minWidth="1120" class="dense-table inquiry-table">
             <x-slot:head>
-                <x-th>Date</x-th><x-th>Client name</x-th><x-th>Mobile number</x-th><x-th>Departure</x-th><x-th>Destination</x-th><x-th>Departure date</x-th><x-th>Return date</x-th><x-th>Assigned to</x-th><x-th>Stage</x-th><x-th><span class="sr-only">Actions</span></x-th>
+                <x-th>Date</x-th><x-th>Client name</x-th><x-th>Mobile number</x-th><x-th>Departure</x-th><x-th>Destination</x-th><x-th>Departure date</x-th><x-th>Return date</x-th><x-th>Passengers</x-th><x-th>Assigned to</x-th><x-th>Stage</x-th><x-th><span class="sr-only">Actions</span></x-th>
             </x-slot:head>
             @foreach ($rows as $inquiry)
                 <tr @class(['row-new' => $inquiry->created_at->gt(now()->subMinutes(30))])>
@@ -45,6 +52,7 @@
                     <td>{{ $inquiry->destination ?: '—' }}</td>
                     <td class="nowrap">{{ fmt_date($inquiry->departure_date) }}</td>
                     <td class="nowrap">{{ fmt_date($inquiry->return_date) }}</td>
+                    <td class="num">{{ $inquiry->passengers_count ?? '—' }}</td>
                     <td>{{ $inquiry->assignee?->name ?? 'Unassigned' }}</td>
                     <td><x-badge :status="$inquiry->status->badge()">{{ $inquiry->status->label() }}</x-badge></td>
                     <td><div class="c-row-actions">

@@ -59,7 +59,7 @@ class SupplierPaymentController extends Controller
             'record' => $payment, 'blocked' => null,
             'indexUrl' => route('finance.ledger.index'),
             'cancelUrl' => route('finance.ledger.statement', $payment->supplier_id),
-            'summary' => ['Supplier' => $payment->supplier->name, 'Amount' => money($payment->amount, $payment->currency), 'Date' => fmt_date($payment->paid_on), 'Reference' => (string) $payment->reference, 'What happens' => 'The bookings and ticket costs it paid are unpaid again.'],
+            'summary' => ['Supplier' => $payment->supplier->name, 'Amount' => money($payment->amount, $payment->currency), 'Date' => fmt_date($payment->paid_on), 'Reference' => (string) $payment->reference, 'What happens' => 'The bookings and ticket costs it paid are unpaid again.'.($payment->bank_line_id ? ' The money goes back onto the bank balance.' : '')],
         ]);
     }
 
@@ -67,7 +67,7 @@ class SupplierPaymentController extends Controller
     {
         $payment = SupplierPayment::query()->findOrFail($id);
         $supplierId = $payment->supplier_id;
-        $payment->delete();
+        $this->ledger->deletePayment($payment);
 
         return $this->done('finance.ledger.statement', 'Supplier payment deleted', ['supplier' => $supplierId]);
     }

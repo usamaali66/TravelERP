@@ -90,7 +90,7 @@ test('the worked example saves sale 800, profit 150 and remaining 500 with the f
         ->and($booking->payments->first()->source)->toBe('paypal')
         ->and($booking->airline_segments)->toBe("PK 786 LHR-ISB 10:30\nBaggage 2x23kg");
 
-    Mail::assertQueued(PaymentReceiptMail::class, fn ($mail) => $mail->hasTo('imran@example.test'));
+    Mail::assertSent(PaymentReceiptMail::class, fn ($mail) => $mail->hasTo('imran@example.test') && $mail->hasFrom('noreply@yourflighthub.co.uk'));
 })->group('BKG-10', 'BKG-14', 'PAY-03', 'SEG-01');
 
 test('figures sent by the browser are ignored and recomputed', function () {
@@ -263,8 +263,8 @@ test('an agent cannot convert an inquiry assigned to someone else', function () 
 })->group('SEC-08');
 
 test('stages move booking → issued → clear and back, and nothing else', function () {
-    $agent = actingAsRole('agent');
-    $booking = Booking::factory()->ownedBy($agent)->create();
+    $leader = actingAsRole('team-leader');
+    $booking = Booking::factory()->ownedBy(userWithRole('agent', ['reports_to_id' => $leader->id]))->create();
 
     $this->post(route('sales.bookings.stage', $booking->id), ['stage' => 'clear'])->assertSessionHasErrors(['stage' => 'Invalid booking stage transition']);
     expect($booking->fresh()->stage)->toBe(BookingStage::Booking);
@@ -272,15 +272,57 @@ test('stages move booking → issued → clear and back, and nothing else', func
     $this->post(route('sales.bookings.stage', $booking->id), ['stage' => 'issued'])->assertSessionHasNoErrors();
     expect($booking->fresh()->stage)->toBe(BookingStage::Issued)->and($booking->fresh()->issued_at)->not->toBeNull();
 
+    $issuedOn = $booking->fresh()->issued_at;
+    $this->travel(10)->minutes();
     $this->post(route('sales.bookings.stage', $booking->id), ['stage' => 'clear'])->assertSessionHasNoErrors();
-    expect($booking->fresh()->stage)->toBe(BookingStage::Clear)->and($booking->fresh()->cleared_at)->not->toBeNull();
+    expect($booking->fresh()->stage)->toBe(BookingStage::Clear)->and($booking->fresh()->cleared_at)->not->toBeNull()
+        ->and($booking->fresh()->issued_at->equalTo($issuedOn))->toBeTrue();
+
+    $this->post(route('sales.bookings.stage', $booking->id), ['stage' => 'issued'])->assertSessionHasNoErrors();
+    expect($booking->fresh()->issued_at->equalTo($issuedOn))->toBeTrue();
+    $this->post(route('sales.bookings.stage', $booking->id), ['stage' => 'clear'])->assertSessionHasNoErrors();
 
     $this->post(route('sales.bookings.stage', $booking->id), ['stage' => 'booking'])->assertSessionHasNoErrors();
-    expect($booking->fresh()->stage)->toBe(BookingStage::Booking)->and($booking->fresh()->cleared_at)->toBeNull();
+    expect($booking->fresh()->stage)->toBe(BookingStage::Booking)->and($booking->fresh()->cleared_at)->toBeNull()
+        ->and($booking->fresh()->issued_at)->toBeNull();
 
-    expect($booking->stageLogs()->count())->toBe(3)
-        ->and(AuditLog::query()->where('event', 'stage_changed')->where('booking_id', $booking->id)->count())->toBe(3);
+    expect($booking->stageLogs()->count())->toBe(5)
+        ->and(AuditLog::query()->where('event', 'stage_changed')->where('booking_id', $booking->id)->count())->toBe(5);
 })->group('BKG-01');
+
+test('an agent can issue a booking and then cannot move it any further or back', function () {
+    $agent = actingAsRole('agent');
+    $booking = Booking::factory()->ownedBy($agent)->create();
+    $url = route('sales.bookings.stage', $booking->id);
+
+    $this->get(route('sales.bookings.show', $booking->id))->assertOk()->assertSee('Move to Issued');
+    $this->post($url, ['stage' => 'issued'])->assertSessionHasNoErrors();
+
+    foreach (['clear', 'booking'] as $stage) {
+        $this->post($url, ['stage' => $stage])->assertRedirect(route('dashboard'));
+    }
+    expect($booking->fresh()->stage)->toBe(BookingStage::Issued)->and($booking->stageLogs()->count())->toBe(1);
+
+    $this->get(route('sales.bookings.show', $booking->id))->assertOk()
+        ->assertDontSee($url, false)->assertSee('Only your manager or the Admin can move it now');
+    $this->assertDenied($this->get(route('sales.bookings.edit', $booking->id)));
+})->group('BKG-19', 'SEC-08');
+
+test('the Admin moves any agent\'s booking to the next stage or back, and each move is in its history', function () {
+    $booking = Booking::factory()->ownedBy(userWithRole('agent'))->stage(BookingStage::Issued)->create();
+    $admin = actingAsRole('creator', ['name' => 'Portal Admin']);
+    $url = route('sales.bookings.stage', $booking->id);
+
+    $this->get(route('sales.bookings.show', $booking->id))->assertOk()->assertSee('Move back to Booking')->assertSee('Move to Clear');
+
+    foreach (['clear', 'issued', 'booking'] as $stage) {
+        $this->post($url, ['stage' => $stage])->assertSessionHasNoErrors()->assertRedirect(route('sales.bookings.show', $booking->id));
+        expect($booking->fresh()->stage->value)->toBe($stage);
+    }
+
+    expect($booking->stageLogs()->pluck('user_id')->all())->toBe([$admin->id, $admin->id, $admin->id]);
+    $this->get(route('sales.bookings.show', $booking->id))->assertOk()->assertSee('Issued → Clear')->assertSee('Portal Admin');
+})->group('BKG-19');
 
 test('anyone who can view a booking adds notes, shown with author and date on the booking and the list', function () {
     $agent = actingAsRole('agent');

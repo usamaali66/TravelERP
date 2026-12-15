@@ -39,7 +39,7 @@ test('cron/run runs the flight reminders at the reminder time from settings, not
     $booking = Booking::factory()->departingInDays(3)->create();
 
     $this->travelTo(Carbon::parse(company_today()->toDateString().' 09:01:00', Settings::timezone()));
-    $this->getJson(route('cron.run', ['key' => 'test-cron-key']))->assertOk()->assertJsonPath('ran', []);
+    $this->getJson(route('cron.run', ['key' => 'test-cron-key']))->assertOk()->assertJsonPath('ran', ['followups:remind: followups:remind - nothing to do.']); // the every-minute jobs only
     expect(ReminderLog::query()->where('booking_id', $booking->id)->exists())->toBeFalse();
 
     $this->travelTo(Carbon::parse(company_today()->toDateString().' 09:00:00', Settings::timezone()));

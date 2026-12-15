@@ -46,13 +46,18 @@ class PaymentController extends Controller
     public function store(SavePaymentRequest $request, int $booking): RedirectResponse
     {
         $model = $this->booking($booking);
-        $payment = $this->payments->record($model, $request->safe()->except('receipt_file'), $this->user());
+        $payment = $this->payments->record($model, $request->safe()->except('receipt_file'), $this->user(), sendReceipt: false);
         $this->saveReceipt($payment, $request->file('receipt_file'));
+        $receipt = match (true) {
+            $this->payments->sendReceipt($payment) => 'Receipt sent.',
+            blank($model->email) => 'No receipt: this booking has no e-mail address.',
+            default => 'The receipt e-mail could not be sent; use Resend on the payment.',
+        };
 
         $paid = ! Money::isPositive($model->fresh()->remaining);
 
         return redirect()->to(route('sales.bookings.show', $model->id).'#tab-payments')
-            ->with('toast', ['type' => 'success', 'message' => 'Payment of '.money($payment->amount, $payment->currency).' recorded. Receipt sent.'])
+            ->with('toast', ['type' => 'success', 'message' => 'Payment of '.money($payment->amount, $payment->currency).' recorded. '.$receipt])
             ->with('payment_added', $payment->id)
             ->with('fully_paid', $paid);
     }
@@ -151,9 +156,11 @@ class PaymentController extends Controller
     public function resend(int $id): RedirectResponse
     {
         $payment = $this->payment($id, 'view');
-        $this->payments->sendReceipt($payment);
+        $sent = $this->payments->sendReceipt($payment);
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Receipt sent again to '.$payment->booking->email]);
+        return back()->with('toast', $sent
+            ? ['type' => 'success', 'message' => 'Receipt sent again to '.$payment->booking->email]
+            : ['type' => 'error', 'message' => blank($payment->booking->email) ? 'This booking has no e-mail address.' : 'The receipt could not be sent. Check the mail settings.']);
     }
 
     public function receipt(int $id): Response

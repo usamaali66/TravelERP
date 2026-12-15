@@ -120,7 +120,7 @@ test('discord:daily-digest runs once a day and falls back to the log', function 
 test('targets:check notifies once per month when the alert percent is reached', function () {
     $agent = userWithRole('agent');
     AgentTarget::query()->create(['user_id' => $agent->id, 'effective_from' => company_today()->startOfMonth()->toDateString(), 'target_profit_gbp' => '100.00']);
-    Booking::factory()->ownedBy($agent)->create(['profit' => '85.00']);
+    Booking::factory()->ownedBy($agent)->stage(BookingStage::Issued)->create(['profit' => '85.00', 'issued_at' => now()]);
 
     $this->artisan('targets:check')->expectsOutputToContain('1 agent(s) notified')->assertSuccessful();
     $this->artisan('targets:check')->expectsOutputToContain('nothing to do')->assertSuccessful();

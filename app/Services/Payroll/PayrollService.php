@@ -3,7 +3,6 @@
 namespace App\Services\Payroll;
 
 use App\Enums\AdvanceStatus;
-use App\Enums\BookingStage;
 use App\Models\Advance;
 use App\Models\AdvanceRepayment;
 use App\Models\Booking;
@@ -332,7 +331,7 @@ class PayrollService
 
         return Money::round((string) Booking::query()
             ->where('created_by', $user->id)
-            ->whereIn('stage', [BookingStage::Issued->value])
+            ->issuedOrClear()
             ->whereBetween('issued_at', [$start->copy()->utc(), $start->copy()->endOfMonth()->utc()])
             ->sum('profit'));
 
