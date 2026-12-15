@@ -9,18 +9,44 @@
     </x-page-header>
 
     <x-card title="This month" :flush="true" class="c-resource">
+        @php
+            $count = fn ($number): string => (int) $number.' '.str('booking')->plural((int) $number);
+        @endphp
         <x-table :rows="$rows" empty="No agents" minWidth="760">
             <x-slot:head><x-th>Agent</x-th><x-th>Target</x-th><x-th>Achieved</x-th><x-th>Remaining</x-th><x-th>Progress</x-th></x-slot:head>
             @foreach ($rows as $row)
-                @php($p = $row['progress'])
+                @php
+                    $p = $row['progress'];
+                    // One line for the bookings target and one for the profit target, whichever are set.
+                    $lines = array_values(array_filter([
+                        $p['target_bookings'] !== null ? ['target' => $count($p['target_bookings']), 'achieved' => $count($p['bookings']), 'remaining' => $count($p['remaining_bookings']), 'percent' => $p['bookings_percent']] : null,
+                        $p['target_profit'] !== null ? ['target' => money($p['target_profit']), 'achieved' => money($p['profit']), 'remaining' => money($p['remaining_profit']), 'percent' => $p['profit_percent']] : null,
+                    ]));
+                @endphp
                 <tr>
                     <td><strong>{{ $row['agent']->name }}</strong></td>
-                    <td>{{ $p['target'] ? ($p['target_profit'] !== null ? money($p['target_profit']) : $p['target_bookings'].' bookings') : 'Not set' }}</td>
-                    <td>{{ $p['target_profit'] !== null || ! $p['target'] ? money($p['profit']) : $p['bookings'].' bookings' }}</td>
-                    <td>{{ $p['target'] ? ($p['target_profit'] !== null ? money($p['remaining_profit']) : $p['remaining_bookings'].' bookings') : '—' }}</td>
+                    <td>
+                        @forelse ($lines as $line)<span class="target-cell">{{ $line['target'] }}</span>@empty<span class="target-cell">Not set</span>@endforelse
+                    </td>
+                    <td>
+                        @forelse ($lines as $line)
+                            <span class="target-cell">{{ $line['achieved'] }}</span>
+                        @empty
+                            <span class="target-cell">{{ $count($p['bookings']) }}</span><span class="target-cell">{{ money($p['profit']) }}</span>
+                        @endforelse
+                    </td>
+                    <td>
+                        @forelse ($lines as $line)<span class="target-cell">{{ $line['remaining'] }}</span>@empty<span class="target-cell">—</span>@endforelse
+                    </td>
                     <td style="min-width:180px">
-                        <span class="progress-track"><span @class(['progress-fill', 'fill-green' => $p['reached']]) style="width: {{ min(100, $p['percent']) }}%"></span></span>
-                        <small class="muted">{{ $p['percent'] }}%</small>
+                        @forelse ($lines as $line)
+                            <span class="target-cell">
+                                <span class="progress-track"><span @class(['progress-fill', 'fill-green' => $line['percent'] >= 100]) style="width: {{ min(100, $line['percent']) }}%"></span></span>
+                                <small class="muted">{{ $line['percent'] }}%</small>
+                            </span>
+                        @empty
+                            <span class="target-cell">—</span>
+                        @endforelse
                     </td>
                 </tr>
             @endforeach

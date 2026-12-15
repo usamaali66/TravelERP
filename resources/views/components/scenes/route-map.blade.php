@@ -37,7 +37,7 @@
             </g>
             <circle class="sc-pin-ring" cx="{{ $x }}" cy="{{ $y }}" r="6" fill="#5ab4ff" opacity=".5" style="animation-delay: -{{ $i * 0.5 }}s"/>
             <circle cx="{{ $x }}" cy="{{ $y }}" r="5" fill="#2f6fed" stroke="#fff" stroke-width="2"/>
-            <text x="{{ $x + 10 }}" y="{{ $y + 4 }}" fill="#0f1f3d" font-size="11" font-weight="700" font-family="inherit">{{ \Illuminate\Support\Str::limit($label, 16) }}</text>
+            <text x="{{ $x > 480 ? $x - 10 : $x + 10 }}" y="{{ $y + 4 }}" text-anchor="{{ $x > 480 ? 'end' : 'start' }}" fill="#0f1f3d" font-size="11" font-weight="700" font-family="inherit">{{ \Illuminate\Support\Str::limit($label, 20) }}</text>
         @endforeach
 
         <circle class="sc-pin-ring" cx="{{ $hub[0] }}" cy="{{ $hub[1] }}" r="7" fill="#2f6fed" opacity=".4"/>

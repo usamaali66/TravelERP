@@ -8,6 +8,9 @@ All notable changes. When the client asks for a change: follow `docs/ADJUSTING.m
 - **Inquiries:** number of passengers, and an Agent filter for management.
 - **Follow-ups:** messages to the #follow-ups Discord channel when a call is set and when its time arrives (`php artisan followups:remind`, every minute); Agent filter on the follow-up page.
 - **Booking stages:** agents can only move a booking into Issued; the Admin, managers and team leaders move files both ways.
+- **Charts:** progress bars no longer stay empty; graph tooltips follow the chosen measure; top destinations count one airport once; the month graph stops at today; curves no longer dip past the real figures; amounts stay on one line.
+- **Targets page:** shows the bookings target as well as the profit target, each with achieved, remaining and progress.
+- **Target card:** redesigned as two tiles (bookings and profit) with the amount achieved, a progress bar and what is left or above the goal.
 - **Performance page:** bookings, sales and profit (board and graphs) now count by issue date, the same as the targets.
 - **Clear files:** clearing a file (commission given) keeps its issue date, and its profit still counts towards that month's target and profit. The update puts back issue dates that clearing had overwritten.
 - **Due dates:** messages to the #due-date Discord channel when a date is set, on the day, and daily while overdue (`php artisan duedates:remind`).

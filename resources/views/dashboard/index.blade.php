@@ -109,7 +109,7 @@
                         ['Bookings', 'plane', 'tile-primary', $tiles['bookings'], 0, '', ''],
                         ['Customers', 'users', 'tile-neutral', $tiles['customers'], 0, '', ''],
                         ['Returning', 'refresh', 'tile-neutral', $tiles['returning'], 1, '', '%'],
-                        ['Avg. profit', 'coins', 'tile-primary', $tiles['average_profit'], 2, '£', ''],
+                        ['Avg. profit', 'coins', 'tile-primary', $tiles['average_profit'], 2, 'GBP ', ''],
                     ] as [$label, $icon, $tile, $metric, $decimals, $prefix, $suffix])
                         <div class="metric-card" role="group" aria-label="{{ $label }}">
                             <span class="icon-tile {{ $tile }}"><x-icon :name="$icon" /></span>
@@ -310,7 +310,7 @@
                     <span class="muted">Last 90 days</span>
                 </div>
                 <div class="route-map">
-                    <x-scenes.route-map :routes="array_column($destinations, 'destination')" />
+                    <x-scenes.route-map :routes="array_map(fn ($name) => \Illuminate\Support\Str::before($name, ','), array_column($destinations, 'destination'))" />
                 </div>
                 @if ($destinations === [])
                     <p class="muted">Destinations appear once bookings are added.</p>

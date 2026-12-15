@@ -143,10 +143,11 @@ class PerformanceService
     }
 
     /**
-     * Graph series for one agent: month = one point per day (running total), 6 months / year = one per month.
+     * Graph series for one agent: month = one point per day (running total, empty for days still to come),
+     * 6 months / year = one per month.
      * The target line uses, for each month, the target in force that month.
      *
-     * @return array{labels: list<string>, values: list<float>, target: list<?float>}
+     * @return array{labels: list<string>, values: list<?float>, target: list<?float>}
      */
     public function graph(User $agent, string $period, string $metric, ?string $month = null): array
     {
@@ -167,6 +168,13 @@ class PerformanceService
                 $from = $day->copy()->startOfDay()->utc();
                 $to = $day->copy()->endOfDay()->utc();
                 $labels[] = $day->format('d M');
+                $target[] = $this->targetFor($inForce, $metric);
+
+                if ($day->isAfter(Carbon::now($zone))) {
+                    $values[] = null;
+
+                    continue;
+                }
 
                 if ($metric === 'conversion') {
                     $runningInquiries += Inquiry::query()->where('assigned_to', $agent->id)->whereBetween('created_at', [$from, $to])->count();
@@ -176,7 +184,6 @@ class PerformanceService
                     $running = Money::add($running, $this->value($agent, $metric, $from, $to));
                     $values[] = (float) Money::round($running);
                 }
-                $target[] = $this->targetFor($inForce, $metric);
             }
 
             return ['labels' => $labels, 'values' => $values, 'target' => $target];

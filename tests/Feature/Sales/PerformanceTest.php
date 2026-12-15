@@ -114,6 +114,41 @@ test('the performance board and graph count a file in the month it was issued, n
         ->and($service->graph($agent, '6months', 'profit')['values'])->toBe([0.0, 0.0, 0.0, 0.0, 0.0, 150.0]);
 })->group('PRF-01', 'GRF-02', 'TGT-05');
 
+test('top destinations count one airport once, however it was typed', function () {
+    $user = userWithRole('creator');
+    foreach (['Lagos (LOS), Nigeria', 'Lagos (LOS), Nigeria', 'LAGOS(LOS),NIGERIA', 'Lagos LOS', 'Lagos', 'ACCRA (ACC),GHANA', 'Accra ACC', 'KGL-KIGALI'] as $destination) {
+        Booking::factory()->ownedBy($user)->stage(BookingStage::Issued)->create(['destination' => $destination, 'issued_at' => now()]);
+    }
+
+    expect(app(DashboardService::class)->topDestinations($user))->toBe([
+        ['destination' => 'Lagos (LOS), Nigeria', 'count' => 5],
+        ['destination' => 'Accra ACC', 'count' => 2],
+        ['destination' => 'KGL-KIGALI', 'count' => 1],
+    ]);
+})->group('NAV-09');
+
+test('charts show no figures for days that have not happened or did not exist', function () {
+    $this->travelTo(Carbon::parse('2026-12-10 12:00:00', company_tz()));
+    $user = userWithRole('creator');
+    Booking::factory()->ownedBy($user)->stage(BookingStage::Issued)->create(['profit' => '150.00', 'issued_at' => now()]);
+
+    $graph = app(PerformanceService::class)->graph($user, 'month', 'profit')['values'];
+    expect($graph)->toHaveCount(31)->and($graph[9])->toBe(150.0)->and($graph[10])->toBeNull()->and($graph[30])->toBeNull();
+
+    $trend = app(DashboardService::class)->trend($user);
+    expect($trend['current'])->toHaveCount(10)->and($trend['previous'][29])->toBe(0.0)->and($trend['previous'][30])->toBeNull(); // November has 30 days
+})->group('GRF-01', 'NAV-07');
+
+test('the targets page shows the bookings target beside the profit target', function () {
+    $agent = userWithRole('agent', ['name' => 'Both Targets']);
+    AgentTarget::query()->create(['user_id' => $agent->id, 'effective_from' => company_today()->startOfMonth()->toDateString(), 'target_profit_gbp' => '600.00', 'target_bookings' => 8]);
+    Booking::factory()->ownedBy($agent)->stage(BookingStage::Issued)->create(['profit' => '150.00', 'issued_at' => now()]);
+
+    actingAsRole('creator');
+    $this->get(route('sales.targets.index'))->assertOk()
+        ->assertSeeInOrder(['Both Targets', '8 bookings', 'GBP 600.00', '1 booking', 'GBP 150.00', '7 bookings', 'GBP 450.00', '12.5%', '25%']);
+})->group('TGT-02', 'TGT-03');
+
 test('the target line uses the target in force in each month', function () {
     $agent = userWithRole('agent');
     $start = company_today()->startOfMonth();

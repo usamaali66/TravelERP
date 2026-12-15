@@ -25,6 +25,7 @@
 
   /* ---------- Reveal on scroll (once) ---------- */
   var revealer = null;
+  var waiting = new Map(); // watched element -> everything revealed when it comes into view
 
   function reveal(el) {
     el.classList.add('is-in');
@@ -62,7 +63,8 @@
       revealer = new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) {
           if (entry.isIntersecting) {
-            reveal(entry.target);
+            (waiting.get(entry.target) || [entry.target]).forEach(reveal);
+            waiting.delete(entry.target);
             revealer.unobserve(entry.target);
           }
         });
@@ -70,7 +72,15 @@
       // much taller than the screen (a long bookings table), which then stayed invisible until scrolled.
       }, { threshold: 0, rootMargin: '0px 0px -4% 0px' });
     }
-    targets.forEach(function (el) { revealer.observe(el); });
+    // A bar that has not grown yet has no width or height, and the observer can miss it (it did at
+    // half-pixel positions, leaving the bar empty), so for bars the track around it is watched.
+    targets.forEach(function (el) {
+      var seen = el.matches('.progress-fill, [data-grow]') ? el.parentNode : el;
+      var list = waiting.get(seen) || [];
+      if (list.indexOf(el) === -1) { list.push(el); }
+      waiting.set(seen, list);
+      revealer.observe(seen);
+    });
   }
 
   /* ---------- Count-up and odometer tick ---------- */

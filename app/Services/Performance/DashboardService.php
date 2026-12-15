@@ -17,6 +17,7 @@ use App\Support\Settings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * Everything the dashboard shows, always inside the signed-in user's data scope.
@@ -58,7 +59,7 @@ class DashboardService
     /**
      * Daily profit this month and last month, for the trend chart, plus the mini bars.
      *
-     * @return array{labels: list<string>, current: list<float>, previous: list<float>}
+     * @return array{labels: list<string>, current: list<float>, previous: list<?float>}
      */
     public function trend(User $user): array
     {
@@ -67,8 +68,9 @@ class DashboardService
         $days = $start->daysInMonth;
         $today = (int) Carbon::now($zone)->day;
 
+        $previousStart = $start->copy()->subMonthNoOverflow();
         $current = $this->dailyProfit($user, $start);
-        $previous = $this->dailyProfit($user, $start->copy()->subMonthNoOverflow());
+        $previous = $this->dailyProfit($user, $previousStart);
 
         $labels = [];
         $currentSeries = [];
@@ -78,7 +80,7 @@ class DashboardService
             if ($day <= $today) {
                 $currentSeries[] = (float) ($current[$day] ?? 0);
             }
-            $previousSeries[] = (float) ($previous[$day] ?? 0);
+            $previousSeries[] = $day <= $previousStart->daysInMonth ? (float) ($previous[$day] ?? 0) : null;
         }
 
         return ['labels' => $labels, 'current' => $currentSeries, 'previous' => $previousSeries];
@@ -218,22 +220,56 @@ class DashboardService
     }
 
     /**
-     * Most-booked destinations in the last 90 days.
+     * Most-booked destinations in the last 90 days. The same airport typed in different ways
+     * ("Lagos (LOS), Nigeria", "LAGOS(LOS),NIGERIA", "Lagos") is counted once, under its most used spelling.
      *
      * @return list<array{destination: string, count: int}>
      */
     public function topDestinations(User $user, int $limit = 5): array
     {
-        return $this->scoped($user)
+        $spellings = $this->scoped($user)
             ->where('issued_at', '>=', now()->subDays(90))
             ->selectRaw('destination, count(*) as total')
             ->groupBy('destination')
-            ->orderByDesc('total')
-            ->limit($limit)
             ->toBase()
             ->get()
-            ->map(fn (object $row): array => ['destination' => (string) $row->destination, 'count' => (int) $row->total])
+            ->map(fn (object $row): array => [
+                'destination' => trim((string) $row->destination),
+                'count' => (int) $row->total,
+                'code' => $this->airportCode((string) $row->destination),
+                'place' => Str::of((string) $row->destination)->before('(')->before(',')->squish()->lower()->value(),
+            ])
+            ->filter(fn (array $row): bool => $row['destination'] !== '');
+
+        // A spelling without a code ("Lagos") joins the airport that other spellings give that name.
+        $codeByPlace = $spellings->whereNotNull('code')->sortBy('count')->pluck('code', 'place');
+
+        return $spellings
+            ->groupBy(fn (array $row): string => $row['code'] ?? $codeByPlace->get($row['place'], $row['place']))
+            ->map(fn (Collection $group): array => [
+                // Most used spelling; on a tie the one that is not all capitals.
+                'destination' => $group->sortBy([
+                    fn (array $a, array $b): int => $b['count'] <=> $a['count'],
+                    fn (array $a, array $b): int => ($a['destination'] === Str::upper($a['destination'])) <=> ($b['destination'] === Str::upper($b['destination'])),
+                ])->first()['destination'],
+                'count' => (int) $group->sum('count'),
+            ])
+            ->sortByDesc('count')
+            ->take($limit)
+            ->values()
             ->all();
+    }
+
+    /** The airport code written in a destination: "(LOS)", "KGL-Kigali" or "Accra ACC". */
+    private function airportCode(string $destination): ?string
+    {
+        foreach (['/\(\s*([A-Za-z]{3})\s*\)/', '/^\s*([A-Z]{3})\s*-/', '/[a-z]\s+([A-Z]{3})\s*(?:\(.*\))?\s*$/'] as $pattern) {
+            if (preg_match($pattern, $destination, $found) === 1) {
+                return strtoupper($found[1]);
+            }
+        }
+
+        return null;
     }
 
     /** Days ahead that count as "upcoming" in the due-date alerts. */

@@ -36,9 +36,10 @@
   }
 
   function formatter(canvas) {
-    var currency = canvas.getAttribute('data-currency') || '';
-    var suffix = canvas.getAttribute('data-suffix') || '';
     return function (value) {
+      // Read on every call: switching the metric changes what the numbers are.
+      var currency = canvas.getAttribute('data-currency') || '';
+      var suffix = canvas.getAttribute('data-suffix') || '';
       var text = Number(value).toLocaleString('en-GB', { maximumFractionDigits: 2 });
       return (currency ? currency + ' ' : '') + text + suffix;
     };
@@ -56,7 +57,9 @@
       }
       var dataset = {
         label: set.label, data: set.data, borderColor: colour, borderWidth: isTarget ? 2 : 2.5, tension: .38,
-        pointRadius: 0, pointHoverRadius: 4, pointBackgroundColor: colour, fill: !!set.fill,
+        cubicInterpolationMode: 'monotone', // the curve never dips below or rises above the real figures
+        // A line with a single month (a target set only recently) has nothing to join, so it gets a dot.
+        pointRadius: set.data.filter(function (v) { return v !== null; }).length === 1 ? 5 : 0, pointHoverRadius: 4, pointBackgroundColor: colour, fill: !!set.fill,
         borderDash: isTarget || set.dashed ? [6, 6] : [], order: isTarget ? 0 : 1
       };
       if (set.fill) {
@@ -92,6 +95,11 @@
     };
   }
 
+  /* Booking counts are whole numbers: no half steps on the scale. */
+  function wholeNumbers(canvas) {
+    return canvas.getAttribute('data-currency') || canvas.getAttribute('data-suffix') ? undefined : 0;
+  }
+
   function create(canvas) {
     var type = canvas.getAttribute('data-chart') || 'line';
     var labels = JSON.parse(canvas.getAttribute('data-labels') || '[]');
@@ -118,7 +126,7 @@
     } else {
       options.scales = {
         x: { grid: { display: false }, border: { display: false }, ticks: { maxTicksLimit: 7, maxRotation: 0 } },
-        y: { beginAtZero: true, grid: { color: hexToRgba(tones.primary, .08) }, border: { display: false }, ticks: { maxTicksLimit: 5, callback: function (v) { return Number(v).toLocaleString('en-GB', { notation: 'compact' }); } } }
+        y: { beginAtZero: true, grid: { color: hexToRgba(tones.primary, .08) }, border: { display: false }, ticks: { maxTicksLimit: 7, precision: wholeNumbers(canvas), callback: function (v) { return Number(v).toLocaleString('en-GB', { notation: 'compact' }); } } }
       };
       if (type === 'line') {
         options.animations = drawAnimation(labels.length) || undefined;
@@ -139,6 +147,8 @@
     if (!entry) { return; }
     entry.chart.options.animations = undefined;
     entry.chart.options.animation = off() ? false : { duration: 650, easing: 'easeInOutCubic' };
+    entry.chart.options.plugins.legend.display = raw.length > 1 || entry.type === 'doughnut';
+    if (entry.chart.options.scales && entry.chart.options.scales.y) { entry.chart.options.scales.y.ticks.precision = wholeNumbers(entry.canvas); }
     entry.chart.data.labels = labels;
     entry.chart.data.datasets = buildDatasets(entry.type, raw, entry.canvas);
     entry.chart.update();
