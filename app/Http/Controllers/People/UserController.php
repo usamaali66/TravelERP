@@ -133,14 +133,17 @@ class UserController extends Controller
     }
 
     /**
-     * Admin sets a new password; the user must change it at the next sign-in. Passwords are never shown.
+     * The Creator sets a new password. Passwords are never shown.
      */
     public function password(ResetUserPasswordRequest $request, int $id): RedirectResponse
     {
+        abort_unless($this->user()->canSetPasswords(), 403);
+
         $user = $this->find($id, 'update');
         $this->users->resetPassword($user, $request->validated('password'));
 
-        return $this->done('people.users.show', 'Password reset. The user must change it at the next sign-in.', ['id' => $user->id]);
+        // return $this->done('people.users.show', 'Password reset. The user must change it at the next sign-in.', ['id' => $user->id]);
+        return $this->done('people.users.show', 'Password updated', ['id' => $user->id]);
     }
 
     public function delete(int $id): View

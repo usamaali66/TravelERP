@@ -81,11 +81,12 @@ class UserService
     }
 
     /**
-     * Admin sets a new password; the user must change it at the next sign-in.
+     * Admin sets a new password. The forced change at the next sign-in is switched off for now.
      */
     public function resetPassword(User $user, string $password): void
     {
-        $user->forceFill(['password' => $password, 'must_change_password' => true])->save();
+        // $user->forceFill(['password' => $password, 'must_change_password' => true])->save();
+        $user->forceFill(['password' => $password, 'must_change_password' => false])->save();
     }
 
     /**

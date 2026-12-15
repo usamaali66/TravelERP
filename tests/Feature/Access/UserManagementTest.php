@@ -217,6 +217,30 @@ test('a password reset forces the user to change it at the next sign-in', functi
 
     expect($user->fresh()->must_change_password)->toBeFalse();
     $this->get(route('profile.show'))->assertOk();
+})->group('ROL-11')->skip('The forced password change is switched off for now; remove this line when it is switched back on.');
+
+test('only the Creator sets another user\'s password, and nobody is made to change it', function () {
+    $agent = userWithRole('agent');
+    $agent->forceFill(['must_change_password' => true])->save(); // left over from an earlier reset
+
+    $manager = actingAsRole('team-manager');
+    $manager->role->permissions()->where('feature_key', 'user')->update(['can_edit' => true, 'can_update' => true, 'scope' => 'all']);
+    app(PermissionService::class)->forget($manager->role_id);
+
+    $input = validUserInput(['name' => $agent->name, 'email' => $agent->email, 'role_id' => $agent->role_id, 'password' => 'set-by-a-manager-1']);
+    $this->get(route('people.users.edit', $agent->id))->assertOk()->assertDontSee('New password');
+    $this->put(route('people.users.update', $agent->id), $input)->assertSessionHasErrors('password');
+    $this->post(route('people.users.password', $agent->id), ['password' => 'set-by-a-manager-1', 'password_confirmation' => 'set-by-a-manager-1'])->assertForbidden();
+    expect(Hash::check('password-for-tests', $agent->fresh()->password))->toBeTrue();
+
+    actingAsRole('creator');
+    $this->get(route('people.users.show', $agent->id))->assertOk()->assertDontSee('Reset password')->assertDontSee('Must change password');
+    $this->get(route('people.users.edit', $agent->id))->assertOk()->assertSee('New password');
+    $this->put(route('people.users.update', $agent->id), [...$input, 'password' => 'set-by-the-creator-1'])->assertSessionHasNoErrors();
+
+    $this->post(route('logout'));
+    $this->post(route('login.store'), ['email' => $agent->email, 'password' => 'set-by-the-creator-1'])->assertRedirect(route('dashboard'));
+    $this->get(route('dashboard'))->assertOk();
 })->group('ROL-11');
 
 test('deleting a user is a soft delete through the confirmation page', function () {

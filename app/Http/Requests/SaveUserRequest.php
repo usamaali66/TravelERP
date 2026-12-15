@@ -33,7 +33,10 @@ class SaveUserRequest extends FormRequest
             // Login
             'name' => ['required', 'string', 'max:120', Rule::unique('users', 'name')->ignore($id)],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($id)],
-            'password' => [$creating ? 'required' : 'nullable', 'string', Password::defaults()],
+            // Changing an existing password is for the Creator only; anyone adding a user still gives a first password.
+            'password' => $creating || $this->user()?->canSetPasswords()
+                ? [$creating ? 'required' : 'nullable', 'string', Password::defaults()]
+                : ['prohibited'],
             'role_id' => ['required', 'integer', Rule::exists('roles', 'id')],
             'is_active' => ['nullable', 'boolean'],
 

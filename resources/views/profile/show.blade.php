@@ -29,6 +29,8 @@
                 </form>
             </x-card>
 
+            {{-- For now only the Creator changes passwords. --}}
+            @if (auth()->user()->canSetPasswords())
             <x-card title="Change password" subtitle="At least 10 characters.">
                 <form method="POST" action="{{ route('profile.password') }}" class="c-form">
                     @csrf
@@ -44,6 +46,7 @@
                     </div>
                 </form>
             </x-card>
+            @endif
 
             <x-card title="Recent sign-ins" subtitle="Your last 10 sign-ins." :flush="true">
                 <x-table :rows="$logins" empty="No sign-ins recorded yet" emptyText="Your sign-ins will be listed here." minWidth="520">

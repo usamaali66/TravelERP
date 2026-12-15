@@ -132,6 +132,12 @@ class User extends Authenticatable
         return $this->hasMany(Booking::class, 'created_by');
     }
 
+    /** For now only the Creator sets or changes passwords, their own and other people's. */
+    public function canSetPasswords(): bool
+    {
+        return $this->isCreator();
+    }
+
     public function isCreator(): bool
     {
         return $this->role?->slug === Role::CREATOR;

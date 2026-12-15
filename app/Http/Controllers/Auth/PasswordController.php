@@ -14,7 +14,7 @@ class PasswordController extends Controller
 {
     public function edit(): View|RedirectResponse
     {
-        if (! $this->user()->must_change_password) {
+        if (! $this->user()->must_change_password || ! $this->user()->canSetPasswords()) {
             return redirect()->route('profile.show');
         }
 
@@ -23,6 +23,8 @@ class PasswordController extends Controller
 
     public function update(ChangePasswordRequest $request): RedirectResponse
     {
+        abort_unless($this->user()->canSetPasswords(), 403);
+
         $this->user()->forceFill([
             'password' => $request->validated('password'),
             'must_change_password' => false,

@@ -45,6 +45,8 @@ class ProfileController extends Controller
 
     public function password(ChangePasswordRequest $request): RedirectResponse
     {
+        abort_unless($this->user()->canSetPasswords(), 403);
+
         $this->user()->forceFill([
             'password' => $request->validated('password'),
             'must_change_password' => false,

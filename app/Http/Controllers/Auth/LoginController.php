@@ -65,7 +65,9 @@ class LoginController extends Controller
         $user = Auth::user();
         $this->recordSignIn($request, $user);
 
-        $target = $user->must_change_password ? route('password.edit') : route('dashboard');
+        // Forced password change is switched off for now.
+        // $target = $user->must_change_password ? route('password.edit') : route('dashboard');
+        $target = route('dashboard');
 
         // The login page submits with fetch so the take-off animation can play before the redirect.
         if ($request->expectsJson()) {

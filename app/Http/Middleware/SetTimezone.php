@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Shares the company time zone with every view (dates are stored in UTC and shown in this zone)
- * and sends users who must change their password to the change-password screen.
+ * (Sending users who must change their password to the change-password screen is switched off for now.)
  */
 class SetTimezone
 {
@@ -19,14 +19,15 @@ class SetTimezone
     {
         View::share('companyTimezone', Settings::timezone());
 
-        $user = $request->user();
-        if ($user instanceof User && $user->must_change_password && ! $request->routeIs('password.*', 'logout')) {
-            if ($request->expectsJson()) {
-                return response()->json(['message' => 'Change your password to continue.'], 403);
-            }
-
-            return redirect()->route('password.edit');
-        }
+        // Forced password change after a reset: switched off for now (only the Creator sets passwords).
+        // $user = $request->user();
+        // if ($user instanceof \App\Models\User && $user->must_change_password && ! $request->routeIs('password.*', 'logout')) {
+        //     if ($request->expectsJson()) {
+        //         return response()->json(['message' => 'Change your password to continue.'], 403);
+        //     }
+        //
+        //     return redirect()->route('password.edit');
+        // }
 
         return $next($request);
     }

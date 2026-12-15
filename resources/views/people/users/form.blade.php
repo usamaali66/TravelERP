@@ -21,8 +21,10 @@
             <div class="c-form-grid">
                 <x-form.input name="name" label="Name" :value="$user->name" :required="true" maxlength="120" autocomplete="off" />
                 <x-form.input name="email" type="email" label="E-mail" :value="$user->email" :required="true" autocomplete="off" />
+                @if (! $user->exists || auth()->user()->canSetPasswords())
                 <x-form.input name="password" type="password" :label="$user->exists ? 'New password' : 'Password'" :required="! $user->exists" minlength="10" autocomplete="new-password"
                     :hint="$user->exists ? 'Leave empty to keep the current password.' : 'At least 10 characters.'" />
+                @endif
                 <x-form.select name="role_id" label="Role" :options="$roles" :value="$user->role_id" :required="true" :disabled="$isSelf"
                     :hint="$isSelf ? 'You cannot change your own role.' : null" />
                 @if ($isSelf)

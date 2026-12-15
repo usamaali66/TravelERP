@@ -10,7 +10,8 @@
                     <x-button type="submit" variant="secondary" :icon="$user->is_active ? 'power' : 'check'">{{ $user->is_active ? 'Deactivate' : 'Activate' }}</x-button>
                 </form>
             @endif
-            <x-button variant="secondary" icon="key" data-dialog-open="#reset-password">Reset password</x-button>
+            {{-- Reset password is switched off for now: the Creator changes a password on the Edit screen.
+            <x-button variant="secondary" icon="key" data-dialog-open="#reset-password">Reset password</x-button> --}}
         @endperm
         @perm('user', 'edit')
             <x-button icon="edit" :href="route('people.users.edit', $user->id)">Edit</x-button>
@@ -142,9 +143,9 @@
                     <span @class(['online-dot', 'is-online' => $user->isOnline()])></span>
                     {{ $user->isOnline() ? 'Online now' : ($user->last_seen_at ? 'Last seen '.$user->last_seen_at->diffForHumans() : 'Never signed in') }}
                 </p>
-                @if ($user->must_change_password)
+                {{-- @if ($user->must_change_password)
                     <p class="mt"><x-badge status="warning">Must change password at next sign-in</x-badge></p>
-                @endif
+                @endif --}}
             </div>
             @if ($deleteBlocker)
                 <div class="alert alert-info mt"><x-icon name="info" /><span>{{ $deleteBlocker }}</span></div>
@@ -152,6 +153,7 @@
         </x-card>
     </div>
 
+    {{-- Reset password dialog, switched off for now.
     @perm('user', 'update')
         <x-modal id="reset-password" title="Reset password">
             <p>Set a new password for {{ $user->name }}. They must change it at their next sign-in. Passwords are never shown again.</p>
@@ -172,5 +174,5 @@
                 <script>document.getElementById('reset-password').showModal();</script>
             @endpush
         @endif
-    @endperm
+    @endperm --}}
 @endsection

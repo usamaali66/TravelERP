@@ -165,27 +165,31 @@ test('presence is stamped so the user shows as online', function () {
     expect($user->fresh()->isOnline())->toBeFalse();
 })->group('NAV-03');
 
-test('a user can update their own profile and password without any feature switch', function () {
+test('a user can update their own profile without any feature switch, and only the Creator their password', function () {
     $user = actingAsRole('read-only');
 
     $this->put(route('profile.update'), ['phone' => '0300 1234567', 'reduce_motion' => '1'])
         ->assertRedirect(route('profile.show'))
         ->assertSessionHas('toast.message', 'Profile updated');
 
-    $this->put(route('profile.password'), [
-        'current_password' => 'password-for-tests',
-        'password' => 'a-brand-new-password',
-        'password_confirmation' => 'a-brand-new-password',
-    ])->assertRedirect(route('profile.show'));
+    $change = ['current_password' => 'password-for-tests', 'password' => 'a-brand-new-password', 'password_confirmation' => 'a-brand-new-password'];
+    $this->get(route('profile.show'))->assertOk()->assertDontSee('Change password');
+    $this->put(route('profile.password'), $change)->assertForbidden();
+    $this->put(route('password.update'), $change)->assertForbidden();
+    expect(Hash::check('password-for-tests', $user->fresh()->password))->toBeTrue();
+
+    $creator = actingAsRole('creator');
+    $this->get(route('profile.show'))->assertOk()->assertSee('Change password');
+    $this->put(route('profile.password'), $change)->assertRedirect(route('profile.show'));
 
     $fresh = $user->fresh();
     expect($fresh->phone)->toBe('0300 1234567')
         ->and($fresh->reduce_motion)->toBeTrue()
-        ->and(Hash::check('a-brand-new-password', $fresh->password))->toBeTrue();
+        ->and(Hash::check('a-brand-new-password', $creator->fresh()->password))->toBeTrue();
 })->group('NAV-03');
 
 test('changing the password needs the correct current password', function () {
-    actingAsRole('agent');
+    actingAsRole('creator');
 
     $this->put(route('profile.password'), [
         'current_password' => 'wrong-current-password',
