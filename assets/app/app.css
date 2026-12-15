@@ -78,6 +78,37 @@ main#main-content { display: block; min-width: 0; padding-bottom: 28px; }
 .page-footer { margin: 28px 4px 0; color: var(--ink-muted); font-size: 13px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
 @media (max-width: 1399px) { .header-clock span[data-clock-date] { display: none; } }
+/* Amounts stay on one line: the text sizes itself to the card instead of breaking after "GBP". */
+.sales-total { container-type: inline-size; flex-wrap: wrap; }
+.sales-total > strong { font-size: clamp(24px, 9.5cqi, 46px); letter-spacing: -1px; white-space: nowrap; }
+.sales-substats { container-type: inline-size; grid-template-columns: auto auto auto; justify-content: space-between; }
+.sales-substats strong { font-size: clamp(13px, 5cqi, 18px); white-space: nowrap; }
+.channel-row > small { white-space: nowrap; }
+@media (min-width: 1700px) { .dashboard-view .channel-row { grid-template-columns: 28px minmax(70px, 1fr) 38px minmax(40px, .65fr) 108px; } }
+/* Due-date alerts: who to call for a payment.
+   Beside Upcoming Flights, where Booking Pipeline was. The card takes the height of the row and the list scrolls
+   inside it, so a long list of dues never stretches the dashboard. */
+/* One line per flight (destination, when, date). A narrow card puts "when" under the destination instead of cutting it. */
+.shipments-card { container-type: inline-size; }
+.shipments-card .shipment-row { grid-template-columns: 16px minmax(0, 1fr) auto auto; gap: 6px; padding: 9px 8px; }
+.shipments-card .shipment-row > span:not(.icon):not(.badge) { grid-area: 1 / 2; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shipments-card .shipment-row > .badge { grid-area: 1 / 3; font-size: 11.5px; white-space: nowrap; }
+.shipments-card .shipment-row > small { grid-area: 1 / 4; font-size: 11.5px; }
+@container (max-width: 290px) {
+  .shipments-card .shipment-row > span:not(.icon):not(.badge) { grid-area: 1 / 2 / 2 / 4; }
+  .shipments-card .shipment-row > .badge { grid-area: 2 / 2; justify-self: start; }
+}
+.due-card { display: flex; flex-direction: column; padding: 18px; min-width: 0; min-height: 360px; contain: size; }
+.due-list { display: grid; gap: 10px; align-content: start; flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; }
+.due-column { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.due-group { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 0; font-size: 12.5px; font-weight: 700; color: var(--ink-muted); }
+.due-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; padding: 8px 10px; border-radius: 12px; background: rgba(148, 163, 184, .1); border-left: 3px solid var(--primary); color: var(--ink); text-decoration: none; }
+.due-row.is-overdue { border-left-color: #dc2626; }
+.due-row.is-today { border-left-color: #d97706; }
+.due-row strong { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.due-amount { font-weight: 800; font-size: 13px; white-space: nowrap; }
+.due-row small { grid-column: 1 / -1; font-size: 12px; color: var(--ink-muted); }
+.due-empty { margin: 0; font-size: 12.5px; }
 @media (max-width: 1199px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid-side { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 899px) { .grid-3 { grid-template-columns: minmax(0, 1fr); } .header-clock { display: none; } }
 @media (max-width: 767px) {
@@ -235,6 +266,48 @@ dialog { margin: auto; border: 1.5px solid #fff; }
 .target-progress { display: grid; gap: 6px; position: relative; }
 .target-progress .progress-track { height: 9px; }
 .target-progress small { color: var(--ink-muted); font-size: 12.5px; display: flex; justify-content: space-between; }
+/* Targets table: the bookings line and the profit line sit level across the columns. */
+.target-cell { display: flex; align-items: center; gap: 10px; min-height: 26px; white-space: nowrap; }
+.target-cell .progress-track { flex: 1; }
+.target-cell small { min-width: 48px; text-align: right; }
+/* Target tiles: bookings and profit side by side, stacked when the card is narrow. */
+.target-strip.has-lines { display: block; padding: 0; container-type: inline-size; }
+.target-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.target-tile { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 18px 20px; }
+.target-tile + .target-tile { border-left: 1px solid rgba(100, 116, 139, .16); }
+.target-head { display: flex; align-items: center; gap: 12px; }
+.target-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 13px; color: var(--primary-600); background: rgba(59, 130, 246, .12); }
+.target-tile.is-profit .target-icon { color: #0f8a5f; background: rgba(16, 185, 129, .13); }
+.target-icon .icon { width: 20px; height: 20px; }
+.target-title { flex: 1; min-width: 0; }
+.target-title h3 { margin: 0; font-size: 14px; font-weight: 800; color: var(--ink); }
+.target-title p { margin: 1px 0 0; font-size: 12.5px; color: var(--ink-muted); }
+.target-percent { flex: none; padding: 4px 11px; border-radius: 999px; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--primary-700); background: rgba(59, 130, 246, .11); }
+.target-tile.is-reached .target-percent { color: var(--success-ink); background: var(--success-bg); }
+.target-value small { display: block; font-size: 12px; color: var(--ink-muted); }
+.target-value strong { display: block; margin-top: 2px; font-size: 27px; line-height: 1.15; font-weight: 800; letter-spacing: -.02em; color: var(--ink); white-space: nowrap; }
+.target-tile .progress-track { grid-area: auto; height: 8px; border-radius: 999px; background: rgba(148, 163, 184, .22); }
+.target-tile .progress-fill { border-radius: 999px; background: linear-gradient(90deg, #60a5fa, var(--primary)); }
+.target-tile.is-reached .progress-fill { background: linear-gradient(90deg, #34d399, #059669); }
+.target-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; min-height: 20px; margin: -4px 0 0; font-size: 12.5px; color: var(--ink-muted); }
+.target-chip { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; color: var(--success-ink); }
+.target-chip .climb-plane.is-reached { position: static; display: grid; width: 14px; height: 14px; color: inherit; animation: yf-target-arrive 900ms var(--ease) both; }
+.target-chip .climb-plane .icon { width: 14px; height: 14px; }
+@keyframes yf-target-arrive { from { transform: translate(-10px, 8px); opacity: 0; } }
+@container (max-width: 640px) {
+  .target-tile { gap: 12px; padding: 15px 14px; }
+  .target-head { gap: 8px; }
+  .target-icon { width: 30px; height: 30px; border-radius: 10px; }
+  .target-icon .icon { width: 16px; height: 16px; }
+  .target-title h3 { font-size: 13px; }
+  .target-title p { font-size: 12px; }
+  .target-percent { padding: 3px 7px; font-size: 11.5px; }
+  .target-value strong { font-size: 22px; }
+}
+@container (max-width: 440px) {
+  .target-tiles { grid-template-columns: minmax(0, 1fr); }
+  .target-tile + .target-tile { border-left: 0; border-top: 1px solid rgba(100, 116, 139, .16); }
+}
 .climb-plane { position: absolute; right: 0; top: -16px; width: 18px; height: 18px; color: var(--primary); }
 @media (max-width: 899px) { .target-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } .target-progress { grid-column: 1 / -1; } }
 
