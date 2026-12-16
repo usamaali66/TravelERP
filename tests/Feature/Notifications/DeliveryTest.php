@@ -6,6 +6,8 @@ use App\Models\FollowUp;
 use App\Services\Mail\CustomerMailer;
 use App\Services\Notifications\DiscordNotifier;
 use App\Services\Notifications\ReminderHeartbeat;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Symfony\Component\Mailer\Exception\TransportException;
@@ -105,4 +107,19 @@ test('while the cron job works, page visits leave the reminders to it', function
     $this->get(route('dashboard'))->assertOk();
 
     expect($followUp->fresh()->reminded_at)->toBeNull();
+})->group('NTF-DUE');
+
+test('a reminder run by the cron URL really reaches Discord', function () {
+    Http::fake(['discord.test/*' => Http::response(null, 204)]);
+    config(['yourflights.discord_webhooks' => [DiscordChannel::FollowUps->value => 'https://discord.test/api/webhooks/1/token']]);
+    app()->forgetInstance(DiscordNotifier::class);
+    // On a server every command announces that it finished, which empties the list of delayed work.
+    // Tests leave that off unless asked for.
+    app(Kernel::class)->rerouteSymfonyCommandEvents()->setArtisan(null);
+    (new ReflectionProperty(Application::class, 'isRunningInConsole'))->setValue(app(), false); // as in a web request
+    FollowUp::factory()->create(['assigned_to' => userWithRole('agent')->id, 'scheduled_at' => now()->subMinute()]);
+
+    $this->getJson(route('cron.run', ['key' => 'test-cron-key']))->assertOk();
+
+    Http::assertSentCount(1);
 })->group('NTF-DUE');

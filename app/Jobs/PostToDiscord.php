@@ -35,12 +35,13 @@ class PostToDiscord implements ShouldQueue
      */
     public static function immediately(Closure $work): void
     {
+        $before = self::$sendImmediately;
         self::$sendImmediately = true;
 
         try {
             $work();
         } finally {
-            self::$sendImmediately = false;
+            self::$sendImmediately = $before;
         }
     }
 

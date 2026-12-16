@@ -4,6 +4,7 @@ All notable changes. When the client asks for a change: follow `docs/ADJUSTING.m
 
 ## Client changes — 2026-12-16
 
+- **Fixed: timed Discord messages were lost.** Reminders and reports run by the cron URL were marked as sent but never posted. They are now posted at once.
 - **Creator dashboard:** the top card shows the whole business this month (total sales, bookings, profit, and how much of each is issued) in place of the Creator's own target, and the Total Sales card shows overall (all-time) figures. Everyone else still sees their own.
 - **Dashboard:** "Today's Booking" is now **New Bookings**: the bookings created in a month, with the current month first and earlier months one click away.
 - **Follow-ups:** passenger name and contact number on every call (filled in from the booking or inquiry), shown in the list and the Discord message; Schedule Call button also on the dashboard.

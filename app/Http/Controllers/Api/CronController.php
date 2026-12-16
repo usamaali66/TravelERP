@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\PostToDiscord;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
@@ -57,14 +58,18 @@ class CronController extends Controller
         try {
             $console->bootstrap();
 
-            $ran = match ($task) {
-                'run' => $this->runDueJobs(),
-                'queue' => [],
-                default => $this->runCommand(self::TASKS[$task]),
-            };
-            if (in_array($task, ['run', 'queue'], true)) {
-                $this->workQueue();
-            }
+            // Posts go out at once: work delayed until after the response is thrown away when a command finishes.
+            $ran = [];
+            PostToDiscord::immediately(function () use ($task, &$ran): void {
+                $ran = match ($task) {
+                    'run' => $this->runDueJobs(),
+                    'queue' => [],
+                    default => $this->runCommand(self::TASKS[$task]),
+                };
+                if (in_array($task, ['run', 'queue'], true)) {
+                    $this->workQueue();
+                }
+            });
 
             return response()->json(['ok' => true, 'task' => $task, 'ran' => $ran, 'queue' => in_array($task, ['run', 'queue'], true) ? 'sent' : 'skipped']);
         } finally {
