@@ -48,10 +48,11 @@ class PaymentController extends Controller
         $model = $this->booking($booking);
         $payment = $this->payments->record($model, $request->safe()->except('receipt_file'), $this->user(), sendReceipt: false);
         $this->saveReceipt($payment, $request->file('receipt_file'));
+        $sent = $this->payments->sendReceipt($payment);
         $receipt = match (true) {
-            $this->payments->sendReceipt($payment) => 'Receipt sent.',
+            $sent->sent => 'Receipt sent.',
             blank($model->email) => 'No receipt: this booking has no e-mail address.',
-            default => 'The receipt e-mail could not be sent; use Resend on the payment.',
+            default => 'The receipt e-mail could not be sent; use Resend on the payment. '.$sent->reason,
         };
 
         $paid = ! Money::isPositive($model->fresh()->remaining);
@@ -147,20 +148,22 @@ class PaymentController extends Controller
     public function requestSend(PaymentRequestRequest $request, int $booking): RedirectResponse
     {
         $model = $this->booking($booking);
-        $this->payments->sendRequest($model, $request->validated());
+        $result = $this->payments->sendRequest($model, $request->validated());
 
         return redirect()->to(route('sales.bookings.show', $model->id).'#tab-payments')
-            ->with('toast', ['type' => 'success', 'message' => 'Payment request e-mailed to '.$model->email]);
+            ->with('toast', $result->sent
+                ? ['type' => 'success', 'message' => 'Payment request e-mailed to '.$model->email]
+                : ['type' => 'error', 'message' => 'The payment request could not be sent. '.$result->reason]);
     }
 
     public function resend(int $id): RedirectResponse
     {
         $payment = $this->payment($id, 'view');
-        $sent = $this->payments->sendReceipt($payment);
+        $result = $this->payments->sendReceipt($payment);
 
-        return back()->with('toast', $sent
+        return back()->with('toast', $result->sent
             ? ['type' => 'success', 'message' => 'Receipt sent again to '.$payment->booking->email]
-            : ['type' => 'error', 'message' => blank($payment->booking->email) ? 'This booking has no e-mail address.' : 'The receipt could not be sent. Check the mail settings.']);
+            : ['type' => 'error', 'message' => 'The receipt could not be sent. '.$result->reason]);
     }
 
     public function receipt(int $id): Response

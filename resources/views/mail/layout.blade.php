@@ -12,8 +12,15 @@
             <td align="center">
                 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:22px;overflow:hidden;box-shadow:0 10px 30px rgba(47,111,237,.10);">
                     <tr>
-                        <td style="background:#2f6fed;padding:22px 28px;color:#ffffff;">
-                            <strong style="font-size:20px;letter-spacing:-.3px;">✈ {{ setting('company_name', 'Your Flight Hub Ltd') }}</strong>
+                        <td style="height:8px;background:#1d479f;font-size:0;line-height:0;">&nbsp;</td>
+                    </tr>
+                    <tr>
+                        <td align="center" style="padding:22px 28px 6px;">
+                            @isset($message)
+                                <img src="{{ $message->embed(\App\Support\Branding::emailLogoPath()) }}" width="130" alt="{{ setting('company_name', 'Your Flight Hub Ltd') }}" style="display:block;width:130px;height:auto;border:0;">
+                            @else
+                                <strong style="font-size:20px;color:#1d479f;">{{ setting('company_name', 'Your Flight Hub Ltd') }}</strong>
+                            @endisset
                         </td>
                     </tr>
                     <tr>

@@ -2,6 +2,15 @@
 
 All notable changes. When the client asks for a change: follow `docs/ADJUSTING.md`, add a test, update `docs/REQUIREMENTS.md` and add a line here.
 
+## Client changes — 2026-12-16
+
+- **Creator dashboard:** the top card shows the whole business this month (total sales, bookings, profit, and how much of each is issued) in place of the Creator's own target, and the Total Sales card shows overall (all-time) figures. Everyone else still sees their own.
+- **Dashboard:** "Today's Booking" is now **New Bookings**: the bookings created in a month, with the current month first and earlier months one click away.
+- **Follow-ups:** passenger name and contact number on every call (filled in from the booking or inquiry), shown in the list and the Discord message; Schedule Call button also on the dashboard.
+- **Timed Discord reminders:** they need the every-minute cron job. While it is not running, page visits now post due reminders as a backup, and Settings → System check shows that it is not running.
+- **E-mail:** when the mail server refuses the bookings@ / noreply@ address, the message is sent from the mailbox itself with that address as Reply-To. The error now says why, payment requests are sent at once (no queue needed), and Settings has "Send test e-mail".
+- **Payment receipt:** new e-mail layout with the company logo and the PDF receipt attached; the PDF also lists passengers and payments.
+
 ## Client changes — 2026-12-15
 
 - **Dashboard:** bookings target and profit target are shown together; Due-date alerts (overdue, due today, due soon) and Booking Pipeline swapped places.

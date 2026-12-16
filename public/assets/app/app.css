@@ -588,3 +588,25 @@ textarea.mono, .segments { font-family: ui-monospace, Consolas, monospace; font-
 /* Supplier statement: tighter columns so the Payment button fits without sideways scrolling. */
 .statement-table th, .statement-table td { padding-left: 6px; padding-right: 6px; }
 .statement-table td:nth-child(4) { min-width: 210px; white-space: normal; }
+
+/* Dashboard: new bookings by month */
+#month-bookings { min-width: 0; scroll-margin-top: 90px; }
+#month-bookings .card-heading { flex-wrap: wrap; gap: 10px; }
+#month-bookings h2 span { font-weight: 500; }
+.month-nav { gap: 8px; flex-wrap: wrap; align-items: center; }
+.month-nav input[type="month"] { padding: 6px 10px; border-radius: 10px; border: 1px solid #d9e4f5; background: transparent; color: inherit; font: inherit; }
+.month-nav .secondary-button { min-width: 36px; justify-content: center; }
+.month-scroll { max-height: 440px; overflow: auto; }
+.month-scroll thead th { position: sticky; top: 0; background: var(--surface-2); z-index: 1; }
+.month-table { min-width: 0; width: 100%; }
+.month-table th, .month-table td { padding-left: 8px; padding-right: 8px; }
+.month-table td small { display: block; opacity: .65; font-size: 11.5px; }
+
+/* Dashboard: the Creator's business month */
+.business-strip { min-width: 0; }
+.business-table { width: 100%; min-width: 0; }
+.business-table th, .business-table td { padding: 9px 8px; }
+.business-table tbody th { text-align: left; font-weight: 600; white-space: nowrap; }
+.business-table tbody th svg { width: 15px; height: 15px; vertical-align: -2px; margin-right: 6px; opacity: .7; }
+.business-table strong { font-size: 17px; white-space: nowrap; }
+.business-note { margin: 8px 0 0; font-size: 12px; }

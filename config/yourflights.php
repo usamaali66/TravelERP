@@ -40,6 +40,9 @@ TERMS;
 
 return [
 
+    /* Backup for a server without a working cron job: page visits post any due Discord reminder. */
+    'web_reminders' => env('WEB_REMINDERS', true),
+
     /* The From addresses the client asked for. The mail account on the server must be allowed to send as them. */
     'mail_from' => [
         'drafts' => env('MAIL_FROM_BOOKINGS', 'bookings@yourflighthub.co.uk'),

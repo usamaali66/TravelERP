@@ -29,6 +29,19 @@ final class Branding
         return self::dataUri((string) file_get_contents(public_path(self::DEFAULT_LOGO)), self::MIMES['svg']);
     }
 
+    /** The logo file to embed in e-mails, which do not show SVG pictures. */
+    public static function emailLogoPath(): string
+    {
+        $uploaded = Settings::string('company_logo');
+        $disk = Storage::disk('public');
+
+        if ($uploaded !== '' && in_array(self::extension($uploaded), ['png', 'jpg', 'jpeg'], true) && $disk->exists($uploaded)) {
+            return $disk->path($uploaded);
+        }
+
+        return public_path('assets/img/company-logo.png');
+    }
+
     public static function name(): string
     {
         return Settings::string('company_name', 'Your Flight Hub Ltd');

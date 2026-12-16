@@ -2,6 +2,7 @@
 
 use App\Exceptions\OperationNotAllowed;
 use App\Http\Middleware\EnsurePermission;
+use App\Http\Middleware\SendMissedReminders;
 use App\Http\Middleware\SetTimezone;
 use App\Http\Middleware\TrackPresence;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -37,6 +38,7 @@ return Application::configure(basePath: dirname(__DIR__))
             TrackPresence::class,
             SetTimezone::class,
             EnsurePermission::class,
+            SendMissedReminders::class,
         ]);
 
         $middleware->redirectGuestsTo(fn (): string => route('login'));

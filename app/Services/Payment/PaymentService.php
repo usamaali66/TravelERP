@@ -9,10 +9,10 @@ use App\Models\BookingPayment;
 use App\Models\User;
 use App\Services\Currency\CurrencyService;
 use App\Services\Currency\RateService;
+use App\Services\Mail\CustomerMailer;
+use App\Services\Mail\MailResult;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
-use Throwable;
 
 /**
  * Customer payments. There is no payment API: the portal only records where each payment came
@@ -23,6 +23,7 @@ class PaymentService
     public function __construct(
         private readonly RateService $rates,
         private readonly CurrencyService $currency,
+        private readonly CustomerMailer $mailer,
     ) {}
 
     /**
@@ -81,25 +82,17 @@ class PaymentService
 
     /**
      * E-mail the receipt now, so it does not depend on a queue worker on the server. A mail problem is logged and
-     * reported as false; it never undoes or blocks the payment.
+     * reported back; it never undoes or blocks the payment.
      */
-    public function sendReceipt(BookingPayment $payment): bool
+    public function sendReceipt(BookingPayment $payment): MailResult
     {
         $booking = $payment->booking;
 
         if (blank($booking?->email)) {
-            return false;
+            return MailResult::failed('This booking has no e-mail address.');
         }
 
-        try {
-            Mail::to($booking->email)->sendNow(new PaymentReceiptMail($payment->fresh(['booking'])));
-
-            return true;
-        } catch (Throwable $e) {
-            report($e);
-
-            return false;
-        }
+        return $this->mailer->send($booking->email, new PaymentReceiptMail($payment->fresh(['booking'])));
     }
 
     /**
@@ -107,23 +100,15 @@ class PaymentService
      *
      * @param  array{method: string, amount: mixed, message?: ?string, link?: ?string}  $data
      */
-    public function sendRequest(Booking $booking, array $data): bool
+    public function sendRequest(Booking $booking, array $data): MailResult
     {
-        try {
-            Mail::to($booking->email)->queue(new PaymentRequestMail(
-                $booking,
-                $data['method'],
-                Money::round($data['amount']),
-                $data['message'] ?? null,
-                $data['link'] ?? null,
-            ));
-
-            return true;
-        } catch (Throwable $e) {
-            report($e);
-
-            return false;
-        }
+        return $this->mailer->send($booking->email, new PaymentRequestMail(
+            $booking,
+            $data['method'],
+            Money::round($data['amount']),
+            $data['message'] ?? null,
+            $data['link'] ?? null,
+        ));
     }
 
     /**

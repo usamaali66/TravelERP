@@ -42,7 +42,7 @@ test('scheduling a call posts the customer, number, agent, date and time, and ag
     ])->assertRedirect();
 
     expect(followUpPosts())->toHaveCount(1)
-        ->and(followUpPosts()[0])->toContain('Follow-up scheduled')->toContain('Customer: Jane Customer')->toContain('Contact number: 07000 123456')
+        ->and(followUpPosts()[0])->toContain('Follow-up scheduled')->toContain('Passenger: Jane Customer')->toContain('Contact number: 07000 123456')
         ->toContain('Agent: Sam Caller <@12345>')->toContain('Follow-up date: 10 Mar 2026')->toContain('Callback time: 14:30');
 
     $this->artisan('followups:remind')->expectsOutputToContain('nothing to do')->assertSuccessful();

@@ -14,6 +14,8 @@
                 <input type="hidden" name="booking_id" value="{{ $followUp->booking_id }}">
             @endif
             <div class="c-form-grid">
+                <x-form.input name="passenger_name" label="Passenger name" :value="$followUp->passenger_name" maxlength="150" autocomplete="off" />
+                <x-form.input name="passenger_phone" type="tel" label="Passenger contact number" :value="$followUp->passenger_phone" maxlength="40" autocomplete="off" />
                 <x-form.select name="type" label="Call" :options="$types" :value="$followUp->type" :required="true" :placeholder="false" />
                 <x-form.date name="scheduled_at" type="datetime-local" label="When" :value="$followUp->scheduled_at?->copy()->timezone(company_tz())" :required="true" hint="Company time" />
                 <x-form.select name="assigned_to" label="Assigned to" :options="$assignable->all()" :value="$followUp->assigned_to" :required="true" :placeholder="false" />

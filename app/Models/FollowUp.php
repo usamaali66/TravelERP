@@ -87,14 +87,15 @@ class FollowUp extends BaseModel
         };
     }
 
+    /** The passenger recorded on the follow-up, else the customer of its booking or inquiry. */
     public function customerName(): string
     {
-        return (string) ($this->booking->customer_name ?? $this->inquiry->name ?? '—');
+        return (string) ($this->passenger_name ?: ($this->booking->customer_name ?? $this->inquiry->name ?? '—'));
     }
 
     public function customerPhone(): string
     {
-        return (string) ($this->booking->phone ?? $this->inquiry->phone ?? '');
+        return (string) ($this->passenger_phone ?: ($this->booking->phone ?? $this->inquiry->phone ?? ''));
     }
 
     public function subject(): string

@@ -2,11 +2,17 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\DiscordChannel;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateSettingsRequest;
+use App\Mail\TestMail;
 use App\Models\Currency;
+use App\Services\Mail\CustomerMailer;
+use App\Services\Notifications\DiscordNotifier;
+use App\Services\Notifications\ReminderHeartbeat;
 use App\Support\Settings;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -18,7 +24,44 @@ class SettingController extends Controller
 {
     public function index(): View
     {
-        return view('admin.settings.index', ['groups' => $this->groups(), 'editing' => false]);
+        return view('admin.settings.index', [
+            'groups' => $this->groups(),
+            'editing' => false,
+            'system' => $this->systemCheck(),
+        ]);
+    }
+
+    /**
+     * Sends one e-mail the way booking drafts are sent, and reports what the mail server said.
+     */
+    public function testMail(Request $request, CustomerMailer $mailer): RedirectResponse
+    {
+        $to = $request->validate(['email' => ['required', 'email', 'max:255']])['email'];
+        $result = $mailer->send($to, new TestMail);
+
+        return back()->with('toast', $result->sent
+            ? ['type' => 'success', 'message' => 'Test e-mail sent to '.$to.($result->fromAccount ? '. The server refused the bookings address, so it went from the mailbox itself.' : '')]
+            : ['type' => 'error', 'message' => 'Not sent. '.$result->reason]);
+    }
+
+    /**
+     * What has to be set up on the server for reminders and e-mail to work. No secrets are shown.
+     *
+     * @return array<string, mixed>
+     */
+    private function systemCheck(): array
+    {
+        $discord = app(DiscordNotifier::class);
+
+        return [
+            'cronRunning' => ReminderHeartbeat::isRunning(),
+            'cronLastRun' => ReminderHeartbeat::lastRun(),
+            'cronKeySet' => (string) config('yourflights.cron_key') !== '',
+            'followUpChannel' => $discord->isConfigured(DiscordChannel::FollowUps),
+            'dueDateChannel' => $discord->isConfigured(DiscordChannel::DueDate),
+            'mailer' => (string) config('mail.default'),
+            'mailAccount' => (string) config('mail.mailers.smtp.username'),
+        ];
     }
 
     public function edit(): View

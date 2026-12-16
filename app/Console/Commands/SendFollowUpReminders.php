@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\Followup\FollowUpService;
+use App\Services\Notifications\ReminderHeartbeat;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -13,6 +14,7 @@ class SendFollowUpReminders extends Command
 {
     public function handle(FollowUpService $followUps): int
     {
+        ReminderHeartbeat::beat();
         $count = $followUps->remindDue();
         $this->info($count === 0 ? 'followups:remind - nothing to do.' : "followups:remind - {$count} reminder(s) posted.");
 

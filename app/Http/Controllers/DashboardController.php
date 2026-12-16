@@ -47,10 +47,13 @@ class DashboardController extends Controller
                 'reminderCount' => Booking::query()->visibleTo($user)->inReminderWindow()->count(),
                 'sources' => $dashboard->paymentSources($user),
                 'recent' => $dashboard->recentBookings($user),
-                'today' => $dashboard->todaysBookings($user),
+                'newBookings' => $dashboard->monthBookings($user, request()->query('month')),
                 'destinations' => $dashboard->topDestinations($user),
                 'due' => $dashboard->dueAlerts($user),
-                'target' => $user->canDo('target') ? $dashboard->target($user) : null,
+                // The Creator sees the whole business; everyone else their own target.
+                'business' => $user->isCreator() ? $dashboard->business($user) : null,
+                'overall' => $user->isCreator() ? $dashboard->overall($user) : null,
+                'target' => ! $user->isCreator() && $user->canDo('target') ? $dashboard->target($user) : null,
                 'followUps' => $user->canDo('followup') && Route::has('sales.followups.index') ? $dashboard->followUpTags($user) : null,
                 'monthLabel' => Carbon::now(company_tz())->format('F Y'),
             ];

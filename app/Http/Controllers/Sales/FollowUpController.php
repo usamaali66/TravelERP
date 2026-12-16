@@ -65,6 +65,11 @@ class FollowUpController extends Controller
         ]);
         $this->guardSubject($followUp->inquiry_id, $followUp->booking_id);
 
+        // Filled in from the booking or inquiry, and free to change.
+        $followUp->loadMissing(['booking', 'inquiry']);
+        $followUp->passenger_name = $followUp->booking->customer_name ?? $followUp->inquiry->name ?? null;
+        $followUp->passenger_phone = $followUp->booking->phone ?? $followUp->inquiry->phone ?? null;
+
         return $this->form($followUp);
     }
 
@@ -133,6 +138,8 @@ class FollowUpController extends Controller
             'type' => ['required', Rule::enum(FollowUpType::class)],
             'assigned_to' => ['nullable', 'integer', Rule::exists('users', 'id')->whereNull('deleted_at')],
             'scheduled_at' => ['required', 'date'],
+            'passenger_name' => ['nullable', 'string', 'max:150'],
+            'passenger_phone' => ['nullable', 'string', 'max:40'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 

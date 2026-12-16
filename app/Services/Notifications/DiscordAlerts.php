@@ -161,7 +161,7 @@ class DiscordAlerts
 
         return implode("\n", [
             $title.' · '.$followUp->type->label(),
-            'Customer: '.$followUp->customerName(),
+            'Passenger: '.$followUp->customerName(),
             'Contact number: '.($followUp->customerPhone() ?: 'not recorded'),
             'Agent: '.$this->agentName($followUp->assignee),
             'Follow-up date: '.$at->format('d M Y'),

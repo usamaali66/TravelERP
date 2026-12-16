@@ -35,6 +35,8 @@ class FollowUpService
             'inquiry_id' => $data['inquiry_id'] ?? null,
             'booking_id' => $data['booking_id'] ?? null,
             'type' => $data['type'],
+            'passenger_name' => $data['passenger_name'] ?? null,
+            'passenger_phone' => $data['passenger_phone'] ?? null,
             'assigned_to' => $assignee,
             'scheduled_at' => $data['scheduled_at'],
             'notes' => $data['notes'] ?? null,
@@ -65,6 +67,8 @@ class FollowUpService
             $old = $followUp->assigned_to;
             $followUp->update([
                 'type' => $data['type'] ?? $followUp->type,
+                'passenger_name' => array_key_exists('passenger_name', $data) ? $data['passenger_name'] : $followUp->passenger_name,
+                'passenger_phone' => array_key_exists('passenger_phone', $data) ? $data['passenger_phone'] : $followUp->passenger_phone,
                 'assigned_to' => $assignee,
                 'scheduled_at' => $data['scheduled_at'] ?? $followUp->scheduled_at,
                 'notes' => $data['notes'] ?? $followUp->notes,

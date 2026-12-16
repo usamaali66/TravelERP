@@ -213,7 +213,7 @@ test('the dashboard shows every widget for the creator', function () {
 
     $this->get(route('dashboard'))->assertOk()
         ->assertSee('Total Sales')->assertSee('Profit Trend')->assertSee('Booking Pipeline')->assertSee('Upcoming Flights')
-        ->assertSee('Payment Sources')->assertSee("Today's Booking", false)->assertSee('Due-date alerts')->assertSee('Recent Bookings')
+        ->assertSee('Payment Sources')->assertSee('New Bookings')->assertSee('Due-date alerts')->assertSee('Recent Bookings')
         ->assertSee('Flight Reminders')->assertSee('Top Destinations')->assertSee('Lahore')->assertSee('Follow-ups')
         ->assertSee('Users')->assertSee('Roles')->assertSee('Departments')->assertSee('Designations');
 })->group('NAV-05', 'NAV-06', 'NAV-08', 'NAV-09', 'NAV-10', 'NAV-11');

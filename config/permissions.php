@@ -129,6 +129,7 @@ return [
 
         // Users
         'people.users.password' => ['user', 'update'],
+        'admin.settings.mail-test' => ['setting', 'update'],
         'people.users.toggle' => ['user', 'update'],
 
         // Leave, penalties, payroll

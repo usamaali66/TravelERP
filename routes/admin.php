@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('settings', [SettingController::class, 'index'])->name('settings.index');
 Route::get('settings/edit', [SettingController::class, 'edit'])->name('settings.edit');
 Route::put('settings', [SettingController::class, 'update'])->name('settings.update');
+Route::post('settings/test-mail', [SettingController::class, 'testMail'])->name('settings.mail-test');
 
 Route::post('lookups/reorder', [LookupController::class, 'reorder'])->name('lookups.reorder');
 Route::crud('lookups', LookupController::class);

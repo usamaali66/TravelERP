@@ -207,16 +207,34 @@ class DashboardService
     }
 
     /**
-     * Today's Booking (NAV-06): bookings created today in the company time zone.
+     * Bookings created in one month of the company calendar, newest first.
      *
-     * @return Collection<int, Booking>
+     * @return array{month: Carbon, bookings: Collection<int, Booking>, total: float, today: int, previous: string, next: ?string, from: string, to: string}
      */
-    public function todaysBookings(User $user): Collection
+    public function monthBookings(User $user, ?string $month = null): array
     {
-        $test = $this->scoped($user)->createdToday()->with('creator')->latest()->limit(50)->get();
+        $current = company_today()->startOfMonth();
+        $start = $month !== null && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) === 1
+            ? Carbon::createFromFormat('!Y-m', $month, company_tz())
+            : $current->copy();
+        $end = $start->copy()->endOfMonth();
 
-        // dd($test);
-        return $test;
+        $bookings = $this->scoped($user)
+            ->whereBetween('created_at', [$start->copy()->utc(), $end->copy()->utc()])
+            ->with('creator')
+            ->latest()
+            ->get();
+
+        return [
+            'month' => $start,
+            'bookings' => $bookings,
+            'total' => (float) $bookings->sum('sale_price'),
+            'today' => $bookings->filter(fn (Booking $booking): bool => $booking->created_at->copy()->timezone(company_tz())->isSameDay(company_today()))->count(),
+            'previous' => $start->copy()->subMonthNoOverflow()->format('Y-m'),
+            'next' => $start->format('Y-m') < $current->format('Y-m') ? $start->copy()->addMonthNoOverflow()->format('Y-m') : null,
+            'from' => $start->toDateString(),
+            'to' => $end->toDateString(),
+        ];
     }
 
     /**
@@ -343,6 +361,49 @@ class DashboardService
         }
 
         return $tiles;
+    }
+
+    /**
+     * The Creator's all-time figures: every booking in the business, whatever its stage.
+     *
+     * @return array{sale: string, profit: string, count: int, margin: float|string}
+     */
+    public function overall(User $user): array
+    {
+        $all = $this->scoped($user);
+
+        $sale = (string) (clone $all)->sum('sale_price');
+        $profit = (string) (clone $all)->sum('profit');
+
+        return [
+            'sale' => Money::round($sale),
+            'profit' => Money::round($profit),
+            'count' => (clone $all)->count(),
+            'margin' => Money::percent($profit, $sale),
+        ];
+    }
+
+    /**
+     * The Creator's view of this month: every booking in the business, not one person's target.
+     * "Made" counts bookings created this month; "issued" those that already count towards profit and targets.
+     *
+     * @return array{sales: string, bookings: int, profit: string, issuedSales: string, issuedBookings: int, issuedProfit: string}
+     */
+    public function business(User $user): array
+    {
+        [$from, $to] = $this->month(0);
+
+        $made = $this->scoped($user)->whereBetween('created_at', [$from, $to]);
+        $issued = $this->scoped($user)->whereBetween('issued_at', [$from, $to])->issuedOrClear();
+
+        return [
+            'sales' => Money::round((string) (clone $made)->sum('sale_price')),
+            'bookings' => (clone $made)->count(),
+            'profit' => Money::round((string) (clone $made)->sum('profit')),
+            'issuedSales' => Money::round((string) (clone $issued)->sum('sale_price')),
+            'issuedBookings' => (clone $issued)->count(),
+            'issuedProfit' => Money::round((string) (clone $issued)->sum('profit')),
+        ];
     }
 
     /**

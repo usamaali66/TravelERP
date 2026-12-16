@@ -95,11 +95,11 @@ test('a payment request is a plain e-mail with the pasted link or bank details',
         ->assertRedirect();
     $this->post(route('sales.payments.request-send', $booking->id), ['method' => 'bank_transfer', 'amount' => '200'])->assertRedirect();
 
-    Mail::assertQueued(PaymentRequestMail::class, 2);
-    Mail::assertQueued(PaymentRequestMail::class, function (PaymentRequestMail $mail) {
+    Mail::assertSent(PaymentRequestMail::class, 2);
+    Mail::assertSent(PaymentRequestMail::class, function (PaymentRequestMail $mail) {
         return $mail->method === 'bank_transfer' && str_contains($mail->render(), 'Sort code 00-00-00') && $mail->hasTo('payer@example.test');
     });
-    Mail::assertQueued(PaymentRequestMail::class, fn (PaymentRequestMail $mail) => str_contains($mail->render(), 'https://pay.example.test/abc'));
+    Mail::assertSent(PaymentRequestMail::class, fn (PaymentRequestMail $mail) => str_contains($mail->render(), 'https://pay.example.test/abc'));
 })->group('PAY-02');
 
 test('a receipt can be resent and downloaded as PDF', function () {

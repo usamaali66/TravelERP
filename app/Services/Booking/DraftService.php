@@ -11,11 +11,11 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Documents\DocumentService;
 use App\Services\Invoice\InvoiceNumberGenerator;
+use App\Services\Mail\CustomerMailer;
+use App\Services\Mail\MailResult;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
-use Throwable;
 
 /**
  * Booking drafts (date change, e-ticket ... any type the Creator defines).
@@ -27,6 +27,7 @@ class DraftService
         private readonly InvoiceNumberGenerator $numbers,
         private readonly DocumentService $documents,
         private readonly AuditLogger $audit,
+        private readonly CustomerMailer $mailer,
     ) {}
 
     /**
@@ -177,21 +178,13 @@ class DraftService
         });
     }
 
-    public function email(BookingDraft $draft): bool
+    public function email(BookingDraft $draft): MailResult
     {
         if (blank($draft->booking->email)) {
-            return false;
+            return MailResult::failed('This booking has no e-mail address.');
         }
 
-        try {
-            Mail::to($draft->booking->email)->sendNow(new DraftMail($draft));
-
-            return true;
-        } catch (Throwable $e) {
-            report($e);
-
-            return false;
-        }
+        return $this->mailer->send($draft->booking->email, new DraftMail($draft));
     }
 
     private function guardEditable(BookingDraft $draft): void

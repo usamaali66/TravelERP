@@ -119,6 +119,7 @@
                         </dl>
                     </x-card>
                 @endforeach
+                @include('admin.settings.system')
             </div>
         @endif
     </div>

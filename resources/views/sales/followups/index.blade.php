@@ -4,7 +4,7 @@
 @section('content')
     <x-page-header title="Follow-up" :crumbs="['Follow-up' => null]">
         @perm('followup', 'create')
-            <x-button icon="plus" :href="route('sales.followups.create')">Schedule a call</x-button>
+            <x-button icon="plus" :href="route('sales.followups.create')">Schedule Call</x-button>
         @endperm
     </x-page-header>
 

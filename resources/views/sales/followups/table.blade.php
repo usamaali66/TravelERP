@@ -1,20 +1,22 @@
 {{-- Follow-up call list. Each status chip carries its word, not only its colour. --}}
 <x-table :rows="$rows" empty="No follow-ups here" emptyText="Scheduled calls for inquiries and payments appear here." minWidth="880">
     <x-slot:head>
-        <x-th>Scheduled</x-th><x-th>Call</x-th><x-th>About</x-th><x-th>Assigned to</x-th><x-th>Status</x-th><x-th>Outcome</x-th><x-th><span class="sr-only">Actions</span></x-th>
+        <x-th>Scheduled</x-th><x-th>Call</x-th><x-th>Passenger</x-th><x-th>Assigned to</x-th><x-th>Status</x-th><x-th>Outcome</x-th><x-th><span class="sr-only">Actions</span></x-th>
     </x-slot:head>
     @foreach ($rows as $followUp)
         @php($status = $followUp->status())
         <tr @class(['row-green' => session('completed_follow_up') === $followUp->id])>
             <td class="nowrap">{{ fmt_datetime($followUp->scheduled_at) }}</td>
             <td>{{ $followUp->type->label() }}</td>
-            <td>
+            <td class="nowrap">
+                <strong>{{ $followUp->customerName() }}</strong>
+                @if ($followUp->customerPhone() !== '')
+                    <br><a class="table-link" href="tel:{{ preg_replace('/[^0-9+]/', '', $followUp->customerPhone()) }}">{{ $followUp->customerPhone() }}</a>
+                @endif
                 @if ($followUp->booking_id)
-                    <a class="table-link" href="{{ route('sales.bookings.show', $followUp->booking_id) }}">{{ $followUp->subject() }}</a>
+                    <br><a class="table-link" href="{{ route('sales.bookings.show', $followUp->booking_id) }}">Booking {{ $followUp->subject() }}</a>
                 @elseif ($followUp->inquiry_id)
-                    <a class="table-link" href="{{ route('sales.inquiries.show', $followUp->inquiry_id) }}">{{ $followUp->subject() }}</a>
-                @else
-                    —
+                    <br><a class="table-link" href="{{ route('sales.inquiries.show', $followUp->inquiry_id) }}">Open inquiry</a>
                 @endif
             </td>
             <td>{{ $followUp->assignee?->name }}</td>

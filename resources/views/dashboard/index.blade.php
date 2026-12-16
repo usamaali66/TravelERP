@@ -7,16 +7,23 @@
 
     @if ($showWidgets && $canBook)
         {{-- Target progress strip (NAV-07) and follow-up tags (NAV-08) --}}
-        @if ($target || $followUps)
+        @if ($business || $target || $followUps)
             <div class="grid-2 mb">
-                @if ($target)
+                @if ($business)
+                    @include('partials.business-strip', ['business' => $business])
+                @elseif ($target)
                     @include('partials.target-strip', ['target' => $target])
                 @endif
                 @if ($followUps)
                     <section class="glass-card" data-anim="fade-up" data-anim-delay="1">
                         <div class="card-heading">
                             <h2>Follow-ups</h2>
-                            <a class="text-link" href="{{ route('sales.followups.index') }}">Open list <x-icon name="arrow-right" /></a>
+                            <div class="row">
+                                @perm('followup', 'create')
+                                    <x-button variant="secondary" icon="phone" :href="route('sales.followups.create')">Schedule Call</x-button>
+                                @endperm
+                                <a class="text-link" href="{{ route('sales.followups.index') }}">Open list <x-icon name="arrow-right" /></a>
+                            </div>
                         </div>
                         @include('partials.followup-tags', ['counts' => $followUps, 'active' => null])
                     </section>
@@ -27,6 +34,27 @@
         <div class="overview-grid">
             {{-- Left: sales / profit and the profit trend --}}
             <div class="revenue-column">
+                @if ($overall)
+                    {{-- The Creator: the whole business, all time. --}}
+                    <section class="glass-card sales-summary lift" data-anim="fade-up">
+                        <div class="sales-label">
+                            <span class="icon-tile tile-primary"><x-icon name="coins" /></span>
+                            <h2>Total Sales <span>(Overall)</span></h2>
+                            <span class="sales-live" title="All bookings"><x-icon name="chart" /></span>
+                        </div>
+                        <div class="sales-total">
+                            <strong data-count-to="{{ $overall['sale'] }}" data-decimals="2" data-prefix="GBP ">{{ money($overall['sale']) }}</strong>
+                        </div>
+                        <div class="sales-change">
+                            <span class="muted">All agents, all months</span>
+                        </div>
+                        <div class="sales-substats">
+                            <div><strong data-count-to="{{ $overall['count'] }}">{{ $overall['count'] }}</strong><span>Bookings</span></div>
+                            <div><strong>{{ money($overall['profit']) }}</strong><span>Profit</span></div>
+                            <div><strong>{{ $overall['margin'] }}%</strong><span>Margin</span></div>
+                        </div>
+                    </section>
+                @else
                 <section class="glass-card sales-summary lift" data-anim="fade-up">
                     <div class="sales-label">
                         <span class="icon-tile tile-primary"><x-icon name="coins" /></span>
@@ -58,6 +86,7 @@
                         <div><strong>{{ $sales['margin'] }}%</strong><span>Margin</span></div>
                     </div>
                 </section>
+                @endif
 
                 <section class="glass-card revenue-card lift" data-anim="fade-up" data-anim-delay="2">
                     <div class="card-heading"><h2>Profit Trend</h2></div>
@@ -198,29 +227,40 @@
             </div>
         </div>
 
-        {{-- Today's Booking (NAV-06) and the booking pipeline --}}
+        {{-- New bookings by the month they were created (NAV-06) and the booking pipeline --}}
         <div class="grid-side mt">
-            <section class="glass-card" data-anim="fade-up">
+            <section class="glass-card" data-anim="fade-up" id="month-bookings">
                 <div class="card-heading">
-                    <h2>Today's Booking</h2>
-                    <a class="text-link" href="{{ route('sales.bookings.index', ['list' => 'view', 'today' => 1]) }}">View all <x-icon name="arrow-right" /></a>
+                    <div>
+                        <h2>New Bookings <span>({{ $newBookings['month']->format('F Y') }})</span></h2>
+                        <p class="muted">{{ $newBookings['bookings']->count() }} {{ \Illuminate\Support\Str::plural('booking', $newBookings['bookings']->count()) }} · {{ money($newBookings['total']) }}@if (! $newBookings['next']) · {{ $newBookings['today'] }} today @endif</p>
+                    </div>
+                    <div class="row month-nav">
+                        <a class="secondary-button" href="{{ route('dashboard', ['month' => $newBookings['previous']], false) }}#month-bookings" aria-label="Previous month">‹</a>
+                        <form method="GET" action="{{ route('dashboard', [], false) }}#month-bookings">
+                            <input type="month" name="month" value="{{ $newBookings['month']->format('Y-m') }}" max="{{ company_today()->format('Y-m') }}" aria-label="Month" onchange="this.form.submit()">
+                        </form>
+                        @if ($newBookings['next'])
+                            <a class="secondary-button" href="{{ route('dashboard', ['month' => $newBookings['next']], false) }}#month-bookings" aria-label="Next month">›</a>
+                        @endif
+                        <a class="text-link" href="{{ route('sales.bookings.index', ['list' => 'view', 'from' => $newBookings['from'], 'to' => $newBookings['to']]) }}">View all <x-icon name="arrow-right" /></a>
+                    </div>
                 </div>
-                @if ($today->isEmpty())
-                    <x-empty-state title="No bookings yet today" text="Bookings created today will slide in here." />
+                @if ($newBookings['bookings']->isEmpty())
+                    <x-empty-state title="No bookings in this month" text="Bookings are listed under the month they were created." />
                 @else
-                    <div class="table-scroll">
-                        <table>
+                    <div class="table-scroll month-scroll">
+                        <table class="month-table">
                             <thead>
-                                <tr><th scope="col">Invoice</th><th scope="col">Customer</th><th scope="col">Route</th><th scope="col" class="num">Sale price</th><th scope="col">Agent</th><th scope="col">Stage</th></tr>
+                                <tr><th scope="col">Booking</th><th scope="col">Customer / agent</th><th scope="col">Route</th><th scope="col" class="num">Sale price</th><th scope="col">Stage</th></tr>
                             </thead>
                             <tbody class="stagger-rows">
-                                @foreach ($today as $booking)
+                                @foreach ($newBookings['bookings'] as $booking)
                                     <tr @class(['row-new' => $booking->created_at->gt(now()->subMinutes(10))])>
-                                        <td><a class="table-link" href="{{ route('sales.bookings.show', $booking) }}">{{ $booking->invoice_no }}</a></td>
-                                        <td>{{ $booking->customer_name }}</td>
+                                        <td class="nowrap"><a class="table-link" href="{{ route('sales.bookings.show', $booking) }}">{{ $booking->invoice_no }}</a><small>{{ $booking->created_at->copy()->timezone(company_tz())->format('d M') }}</small></td>
+                                        <td>{{ $booking->customer_name }}<small>{{ $booking->creator?->name }}</small></td>
                                         <td>{{ $booking->route() }}</td>
-                                        <td class="num"><strong>{{ money($booking->sale_price) }}</strong></td>
-                                        <td>{{ $booking->creator?->name }}</td>
+                                        <td class="num nowrap"><strong>{{ money($booking->sale_price) }}</strong></td>
                                         <td><x-badge :status="$booking->stage->badge()">{{ $booking->stage->label() }}</x-badge></td>
                                     </tr>
                                 @endforeach

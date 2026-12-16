@@ -62,6 +62,26 @@
         </tr></tbody>
     </table>
 
+    @if ($booking->passengers->isNotEmpty())
+        <div class="section">Passengers</div>
+        <div class="box">{{ $booking->passengers->map(fn ($passenger) => $passenger->fullName())->implode(', ') }}</div>
+    @endif
+
+    <div class="section">Payments on this booking</div>
+    <table class="grid">
+        <thead><tr><th>Date</th><th>Method</th><th>Reference</th><th class="num">Amount</th></tr></thead>
+        <tbody>
+            @foreach ($booking->payments()->orderBy('paid_at')->orderBy('id')->get() as $paidRow)
+                <tr @class(['alt' => $loop->even])>
+                    <td>{{ fmt_date($paidRow->paid_at) }}@if ($paidRow->is($payment)) <span class="pill">This receipt</span>@endif</td>
+                    <td>{{ lookup_label('payment_methods', $paidRow->method) }}</td>
+                    <td>{{ $paidRow->reference ?: '—' }}</td>
+                    <td class="num">{{ money($paidRow->amount, $paidRow->currency) }}</td>
+                </tr>
+            @endforeach
+        </tbody>
+    </table>
+
     <table class="money stack keep"><tr>
         <td><span class="label">Invoice total</span><div class="value">{{ money($booking->sale_price) }}</div></td>
         <td><span class="label">Received so far</span><div class="value">{{ money($booking->received_total) }}</div></td>
