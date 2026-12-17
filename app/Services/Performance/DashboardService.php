@@ -43,7 +43,7 @@ class DashboardService
         $sale = (string) (clone $current)->sum('sale_price');
         $profit = (string) (clone $current)->sum('profit');
         $count = (clone $current)->count();
-        $booked = $this->scoped($user)->whereBetween('created_at', [$from, $to])->issuedOrClear()->count();
+        $booked = $this->scoped($user)->whereBetween('created_at', [$from, $to])->count();
         $previousSale = (string) (clone $previous)->sum('sale_price');
 
         return [
@@ -105,8 +105,8 @@ class DashboardService
 
         $countNow = (clone $now)->count();
         $countBefore = (clone $before)->count();
-        $bookedNow = $this->scoped($user)->whereBetween('created_at', [$from, $to])->issuedOrClear();
-        $bookedBefore = $this->scoped($user)->whereBetween('created_at', [$previousFrom, $previousTo])->issuedOrClear();
+        $bookedNow = $this->scoped($user)->whereBetween('created_at', [$from, $to]);
+        $bookedBefore = $this->scoped($user)->whereBetween('created_at', [$previousFrom, $previousTo]);
         $madeNow = (clone $bookedNow)->count();
         $madeBefore = (clone $bookedBefore)->count();
         $customers = (clone $bookedNow)->whereNotNull('customer_id')->distinct()->count('customer_id');

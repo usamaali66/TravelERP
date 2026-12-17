@@ -215,13 +215,13 @@ class PerformanceService
     }
 
     /**
-     * The agent's bookings made in the period that are Issued or Clear: the bookings count, as the targets use it.
+     * The agent's bookings made in the period, in any stage: the bookings count, the same one the targets and the dashboard use.
      *
      * @return Builder<Booking>
      */
     private function made(User $agent, Carbon $from, Carbon $to): Builder
     {
-        return Booking::query()->where('created_by', $agent->id)->issuedOrClear()->whereBetween('created_at', [$from, $to]);
+        return Booking::query()->where('created_by', $agent->id)->whereBetween('created_at', [$from, $to]);
     }
 
     private function value(User $agent, string $metric, Carbon $from, Carbon $to): string

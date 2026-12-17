@@ -213,7 +213,7 @@ class Booking extends BaseModel
 
     /**
      * Files whose profit has been earned: Issued, and Clear (the same file after its commission was given).
-     * Profit and sales count these by issued_at; the bookings count goes by created_at.
+     * Profit and sales count these by issued_at; the bookings count (every stage) goes by created_at.
      *
      * @param  Builder<Booking>  $query
      */

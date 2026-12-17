@@ -44,8 +44,8 @@ class TargetService
         $bookings = Booking::query()->where('created_by', $user->id)->whereBetween('issued_at', [$from, $to])
             ->issuedOrClear();
         $profit = Money::round((string) (clone $bookings)->sum('profit'));
-        // Bookings go by the month they were made, profit by the month they were issued.
-        $count = Booking::query()->where('created_by', $user->id)->whereBetween('created_at', [$from, $to])->issuedOrClear()->count();
+        // Bookings are every file made that month, in any stage; profit is that of the files issued that month.
+        $count = Booking::query()->where('created_by', $user->id)->whereBetween('created_at', [$from, $to])->count();
 
         $targetProfit = $target?->target_profit_gbp;
         $targetBookings = $target?->target_bookings;

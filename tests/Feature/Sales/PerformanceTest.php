@@ -48,13 +48,13 @@ test('board figures: bookings, conversion, sale, profit and margin', function ()
     $inquiries = collect(range(1, 4))->map(fn ($i) => Inquiry::query()->create(['name' => "Lead {$i}", 'status' => InquiryStatus::Intake, 'assigned_to' => $agent->id]));
     Booking::factory()->ownedBy($agent)->stage(BookingStage::Issued)->create(['sale_price' => '800.00', 'profit' => '150.00', 'inquiry_id' => $inquiries[0]->id, 'issued_at' => now()]);
     Booking::factory()->ownedBy($agent)->stage(BookingStage::Clear)->create(['sale_price' => '200.00', 'profit' => '50.00', 'issued_at' => now()]);
-    Booking::factory()->ownedBy($agent)->create(['sale_price' => '999.00', 'profit' => '99.00']); // not issued yet: nothing earned
+    Booking::factory()->ownedBy($agent)->create(['sale_price' => '999.00', 'profit' => '99.00']); // still in Booking: it counts as a booking but has earned nothing yet
 
     $service = app(PerformanceService::class);
     [$from, $to] = $service->range('month');
     $row = $service->figures($agent, $from, $to);
 
-    expect($row['bookings'])->toBe(2)
+    expect($row['bookings'])->toBe(3)
         ->and($row['inquiries'])->toBe(4)
         ->and($row['converted'])->toBe(1)
         ->and($row['conversion'])->toBe(25.0)
@@ -124,12 +124,15 @@ test('the dashboard counts a booking in its booking month and takes its profit i
     Booking::factory()->ownedBy($agent)->stage(BookingStage::Issued)->create(['sale_price' => '149.00', 'profit' => '10.00', 'created_at' => '2026-12-03 10:00:00', 'issued_at' => '2026-12-04 10:00:00']);
     // Made in November, issued in December: its profit is December's, it is not a December booking.
     Booking::factory()->ownedBy($agent)->stage(BookingStage::Clear)->create(['sale_price' => '1059.00', 'profit' => '51.21', 'created_at' => '2026-11-20 10:00:00', 'issued_at' => '2026-12-05 10:00:00']);
+    // Made in December and still in Booking: a December booking too, with no profit yet.
+    Booking::factory()->ownedBy($agent)->create(['sale_price' => '679.00', 'profit' => '5.00', 'created_at' => '2026-12-09 10:00:00']);
     $dashboard = app(DashboardService::class);
 
-    expect($dashboard->sales($agent)['count'])->toBe(1)
+    expect($dashboard->sales($agent)['count'])->toBe(2)
         ->and($dashboard->sales($agent)['profit'])->toBe('61.21')
-        ->and($dashboard->tiles($agent)['bookings']['value'])->toBe(1)
-        ->and(app(TargetService::class)->progress($agent)['bookings'])->toBe(1)
+        ->and($dashboard->tiles($agent)['bookings']['value'])->toBe(2)
+        ->and(app(TargetService::class)->progress($agent)['bookings'])->toBe(2)
+        ->and(app(PerformanceService::class)->figures($agent, ...app(PerformanceService::class)->range('month'))['bookings'])->toBe(2)
         ->and(app(TargetService::class)->progress($agent)['profit'])->toBe('61.21');
 })->group('NAV-07', 'TGT-03');
 
@@ -146,7 +149,7 @@ test('moving a file back to Booking clears its issue date and issuing it again s
 
     $this->post($url, ['stage' => 'booking'])->assertSessionHasNoErrors();
     expect($booking->fresh()->issued_at)->toBeNull();
-    expect(app(TargetService::class)->progress($agent)['profit'])->toBe('0.00')->and(app(TargetService::class)->progress($agent)['bookings'])->toBe(0);
+    expect(app(TargetService::class)->progress($agent)['profit'])->toBe('0.00')->and(app(TargetService::class)->progress($agent)['bookings'])->toBe(1);
 
     $this->travelTo(Carbon::parse('2026-12-08 09:00:00', company_tz()));
     $this->flushSession();
