@@ -41,7 +41,7 @@ class TargetService
 
         $target = $this->inForce($user->id, $month->copy()->endOfMonth());
 
-        $bookings = Booking::query()->where('created_by', $user->id)->whereBetween('issued_at', [$from, $to])
+        $bookings = Booking::query()->where('created_by', $user->id)->whereBetween('created_at', [$from, $to])
             ->issuedOrClear();
         $profit = Money::round((string) (clone $bookings)->sum('profit'));
         $count = (clone $bookings)->count();

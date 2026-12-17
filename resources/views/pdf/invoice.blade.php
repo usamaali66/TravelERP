@@ -49,9 +49,58 @@
             <a href="{{ route('sales.bookings.show', $booking->id) }}">&larr; Back to booking</a>
             <div>
                 <button type="button" onclick="window.print()">Print</button>
+                <button type="button" id="copy-for-email">Copy for e-mail</button>
                 <a class="main" href="{{ route('sales.bookings.invoice-pdf', $booking->id) }}">Download PDF</a>
             </div>
         </div>
+        <p id="copy-hint" role="status" style="max-width:880px;margin:-6px auto 14px;font-weight:700;color:#1d479f;"></p>
+        {{-- Kept out of sight until it is copied. --}}
+        <template id="email-copy">@include('pdf.invoice-email')</template>
+        <script>
+            (function () {
+                var button = document.getElementById('copy-for-email');
+                var hint = document.getElementById('copy-hint');
+
+                // Older browsers: select a hidden copy of the invoice and use the ordinary copy command.
+                function copyBySelecting(html) {
+                    var holder = document.createElement('div');
+                    holder.contentEditable = 'true';
+                    holder.style.cssText = 'position:fixed;left:-9999px;top:0;';
+                    holder.innerHTML = html;
+                    document.body.appendChild(holder);
+                    var range = document.createRange();
+                    range.selectNodeContents(holder);
+                    var selection = window.getSelection();
+                    selection.removeAllRanges();
+                    selection.addRange(range);
+                    var copied = document.execCommand('copy');
+                    selection.removeAllRanges();
+                    holder.remove();
+                    return copied;
+                }
+
+                function report(copied) {
+                    hint.textContent = copied
+                        ? 'Copied. Open your e-mail and press Ctrl + V.'
+                        : 'The browser did not allow copying. Use Download PDF and attach it instead.';
+                }
+
+                button.addEventListener('click', function () {
+                    var template = document.getElementById('email-copy');
+                    var html = template.innerHTML.trim();
+                    var text = template.content.textContent.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+
+                    if (!navigator.clipboard || !window.ClipboardItem) {
+                        report(copyBySelecting(html));
+                        return;
+                    }
+                    navigator.clipboard.write([new ClipboardItem({
+                        'text/html': new Blob([html], { type: 'text/html' }),
+                        'text/plain': new Blob([text], { type: 'text/plain' }),
+                    })]).then(function () { report(true); }, function () { report(copyBySelecting(html)); });
+                });
+            })();
+        </script>
     @endsection
 @endif
 

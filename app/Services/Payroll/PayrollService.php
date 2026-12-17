@@ -321,18 +321,17 @@ class PayrollService
     }
 
     /**
-     * The user's profit in GBP for the month: files they moved to Issued that month (Issued or Clear now).
+     * The user's profit in GBP for the month: bookings made that month that are Issued or Clear now.
      * A file that is still in Booking has not earned anything yet.
      */
     public function monthProfit(User $user, int $year, int $month): string
     {
         $start = Carbon::create($year, $month, 1, 0, 0, 0, Settings::timezone());
-        // dd($start->copy()->utc(), $start->copy()->endOfMonth()->utc());
 
         return Money::round((string) Booking::query()
             ->where('created_by', $user->id)
             ->issuedOrClear()
-            ->whereBetween('issued_at', [$start->copy()->utc(), $start->copy()->endOfMonth()->utc()])
+            ->whereBetween('created_at', [$start->copy()->utc(), $start->copy()->endOfMonth()->utc()])
             ->sum('profit'));
 
     }

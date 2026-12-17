@@ -249,7 +249,10 @@ class BookingController extends Controller
      */
     public function invoice(int $id, InvoiceDocument $invoice): View
     {
-        return view('pdf.invoice', [...$invoice->data($this->find($id, 'view')), 'screen' => true]);
+        $booking = $this->find($id, 'view');
+        $data = $invoice->data($booking);
+
+        return view('pdf.invoice', [...$data, 'screen' => true, 'emailItems' => $invoice->emailItems($booking, $data['items'])]);
     }
 
     public function invoicePdf(int $id, InvoiceDocument $invoice): Response

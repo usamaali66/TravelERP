@@ -8,6 +8,7 @@ use App\Services\Notifications\DiscordNotifier;
 use App\Services\Notifications\ReminderHeartbeat;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Application;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Symfony\Component\Mailer\Exception\TransportException;
@@ -115,6 +116,7 @@ test('a reminder run by the cron URL really reaches Discord', function () {
     app()->forgetInstance(DiscordNotifier::class);
     // On a server every command announces that it finished, which empties the list of delayed work.
     // Tests leave that off unless asked for.
+    $this->travelTo(Carbon::parse('2026-03-10 09:02:00')); // not a five-minute mark, when the overdue flag also posts
     app(Kernel::class)->rerouteSymfonyCommandEvents()->setArtisan(null);
     (new ReflectionProperty(Application::class, 'isRunningInConsole'))->setValue(app(), false); // as in a web request
     FollowUp::factory()->create(['assigned_to' => userWithRole('agent')->id, 'scheduled_at' => now()->subMinute()]);

@@ -77,3 +77,16 @@ test('the Creator sees the whole business this month, an agent only their own re
         ->and($page->viewData('overall'))->toBeNull()
         ->and($page->viewData('newBookings')['bookings'])->toHaveCount(1);
 })->group('NAV-07');
+
+test('the invoice preview offers a copy laid out for e-mail', function () {
+    $agent = actingAsRole('agent');
+    $booking = Booking::factory()->ownedBy($agent)->create(['customer_name' => 'Mail Customer', 'profit' => '98765.43', 'supplier_cost_amount' => '54321.09']);
+
+    $page = $this->get(route('sales.bookings.invoice', $booking->id))->assertOk()->assertSee('Copy for e-mail');
+    preg_match('~<template id="email-copy">(.*?)</template>~s', (string) $page->getContent(), $copy);
+
+    expect($copy[1])->toContain('Mail Customer')->toContain($booking->invoice_no)->toContain('assets/img/company-logo.png')
+        ->toContain('width="680"')
+        // E-mail programs drop style sheets, and the customer never sees what the trip cost us.
+        ->not->toContain('<style')->not->toContain(' class=')->not->toContain('98,765.43')->not->toContain('54,321.09');
+})->group('INV-01');

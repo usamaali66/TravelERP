@@ -42,6 +42,18 @@ final class Branding
         return public_path('assets/img/company-logo.png');
     }
 
+    /** The logo's web address, for an invoice pasted into an e-mail. */
+    public static function emailLogoUrl(): string
+    {
+        $uploaded = Settings::string('company_logo');
+
+        if ($uploaded !== '' && in_array(self::extension($uploaded), ['png', 'jpg', 'jpeg'], true)) {
+            return asset('storage/'.$uploaded);
+        }
+
+        return asset('assets/img/company-logo.png');
+    }
+
     public static function name(): string
     {
         return Settings::string('company_name', 'Your Flight Hub Ltd');

@@ -37,8 +37,8 @@ class DashboardService
         [$from, $to] = $this->month(0);
         [$previousFrom, $previousTo] = $this->month(1);
 
-        $current = $this->scoped($user)->whereBetween('issued_at', [$from, $to])->issuedOrClear();
-        $previous = $this->scoped($user)->whereBetween('issued_at', [$previousFrom, $previousTo])->issuedOrClear();
+        $current = $this->scoped($user)->whereBetween('created_at', [$from, $to])->issuedOrClear();
+        $previous = $this->scoped($user)->whereBetween('created_at', [$previousFrom, $previousTo])->issuedOrClear();
 
         $sale = (string) (clone $current)->sum('sale_price');
         $profit = (string) (clone $current)->sum('profit');
@@ -96,8 +96,8 @@ class DashboardService
         [$from, $to] = $this->month(0);
         [$previousFrom, $previousTo] = $this->month(1);
 
-        $now = $this->scoped($user)->whereBetween('issued_at', [$from, $to])->issuedOrClear();
-        $before = $this->scoped($user)->whereBetween('issued_at', [$previousFrom, $previousTo])->issuedOrClear();
+        $now = $this->scoped($user)->whereBetween('created_at', [$from, $to])->issuedOrClear();
+        $before = $this->scoped($user)->whereBetween('created_at', [$previousFrom, $previousTo])->issuedOrClear();
 
         $customers = (clone $now)->whereNotNull('customer_id')->distinct()->count('customer_id');
         $customersBefore = (clone $before)->whereNotNull('customer_id')->distinct()->count('customer_id');
@@ -246,7 +246,7 @@ class DashboardService
     public function topDestinations(User $user, int $limit = 5): array
     {
         $spellings = $this->scoped($user)
-            ->where('issued_at', '>=', now()->subDays(90))
+            ->where('created_at', '>=', now()->subDays(90))
             ->selectRaw('destination, count(*) as total')
             ->groupBy('destination')
             ->toBase()
@@ -385,7 +385,7 @@ class DashboardService
 
     /**
      * The Creator's view of this month: every booking in the business, not one person's target.
-     * "Made" counts bookings created this month; "issued" those that already count towards profit and targets.
+     * Both go by the booking date: everything booked this month, and the part of it already Issued or Clear.
      *
      * @return array{sales: string, bookings: int, profit: string, issuedSales: string, issuedBookings: int, issuedProfit: string}
      */
@@ -394,7 +394,7 @@ class DashboardService
         [$from, $to] = $this->month(0);
 
         $made = $this->scoped($user)->whereBetween('created_at', [$from, $to]);
-        $issued = $this->scoped($user)->whereBetween('issued_at', [$from, $to])->issuedOrClear();
+        $issued = (clone $made)->issuedOrClear();
 
         return [
             'sales' => Money::round((string) (clone $made)->sum('sale_price')),
@@ -446,13 +446,13 @@ class DashboardService
     {
         $zone = Settings::timezone();
         $rows = $this->scoped($user)
-            ->whereBetween('issued_at', [$monthStart->copy()->utc(), $monthStart->copy()->endOfMonth()->utc()])
+            ->whereBetween('created_at', [$monthStart->copy()->utc(), $monthStart->copy()->endOfMonth()->utc()])
             ->issuedOrClear()
-            ->get(['issued_at', 'profit']);
+            ->get(['created_at', 'profit']);
 
         $days = [];
         foreach ($rows as $row) {
-            $day = (int) $row->issued_at->copy()->timezone($zone)->day;
+            $day = (int) $row->created_at->copy()->timezone($zone)->day;
             $days[$day] = Money::round(Money::add($days[$day] ?? '0', $row->profit));
         }
         // dd($days);
@@ -465,7 +465,7 @@ class DashboardService
      */
     private function returningShare(User $user, Carbon $from, Carbon $to): float
     {
-        $period = $this->scoped($user)->whereBetween('issued_at', [$from, $to])->whereNotNull('customer_id')->issuedOrClear();
+        $period = $this->scoped($user)->whereBetween('created_at', [$from, $to])->whereNotNull('customer_id')->issuedOrClear();
         $total = (clone $period)->count();
 
         if ($total === 0) {

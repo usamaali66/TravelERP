@@ -205,13 +205,13 @@ class PerformanceService
     }
 
     /**
-     * The agent's files issued in the period (Issued, or Clear since), the same rule the targets use.
+     * The agent's bookings made in the period that are Issued or Clear, the same rule the targets use.
      *
      * @return Builder<Booking>
      */
     private function issued(User $agent, Carbon $from, Carbon $to): Builder
     {
-        return Booking::query()->where('created_by', $agent->id)->issuedOrClear()->whereBetween('issued_at', [$from, $to]);
+        return Booking::query()->where('created_by', $agent->id)->issuedOrClear()->whereBetween('created_at', [$from, $to]);
     }
 
     private function value(User $agent, string $metric, Carbon $from, Carbon $to): string

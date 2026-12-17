@@ -49,6 +49,23 @@ class InvoiceDocument
     }
 
     /**
+     * Itinerary pictures for the copy that is pasted into an e-mail: airline logos keep their public web address,
+     * the booking's own uploaded pictures (not public) travel inside the copy.
+     *
+     * @param  list<array<string, string>>  $items
+     * @return list<array<string, string>>
+     */
+    public function emailItems(Booking $booking, array $items): array
+    {
+        foreach ($items as $i => $item) {
+            $public = in_array((string) parse_url($item['logo'], PHP_URL_HOST), self::LOGO_HOSTS, true);
+            $items[$i]['logo'] = $item['logo'] === '' || $public ? $item['logo'] : $this->embed($item['logo'], $booking);
+        }
+
+        return array_values(array_filter($items, fn (array $item): bool => $item['type'] !== 'image' || $item['logo'] !== ''));
+    }
+
+    /**
      * Age on the departure date: under 2 Infant, under 12 Child, otherwise Adult.
      */
     public function ageGroup(BookingPassenger $passenger, Booking $booking): string
