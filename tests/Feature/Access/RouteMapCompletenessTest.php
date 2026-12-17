@@ -45,7 +45,7 @@ test('every route behind sign-in runs auth and the permission gate', function ()
     expect($unguarded)->toBe([]);
 })->group('ROL-07', 'SEC-01');
 
-test('the public inquiry API, the key-protected cron URLs and the login page are the only routes open to guests', function () {
+test('the public inquiry API, the key-protected cron URLs, the login page and the company logo are the only routes open to guests', function () {
     $open = collect(RouteProbe::routes())
         ->reject(fn (Route $route) => in_array('auth', $route->gatherMiddleware(), true))
         ->map(fn (Route $route) => $route->getName())
@@ -54,7 +54,7 @@ test('the public inquiry API, the key-protected cron URLs and the login page are
         ->values()
         ->all();
 
-    expect($open)->toBe(['api.public.inquiries.store', 'login', 'login.store']);
+    expect($open)->toBe(['api.public.inquiries.store', 'brand.logo', 'login', 'login.store']);
 })->group('SEC-01');
 
 test('an unmapped route name is denied by the permission map', function () {

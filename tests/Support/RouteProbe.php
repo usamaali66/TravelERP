@@ -81,7 +81,7 @@ class RouteProbe
     {
         return array_values(array_filter(
             self::routes(),
-            fn (Route $route): bool => ! in_array($route->getName(), ['login', 'login.store'], true)
+            fn (Route $route): bool => ! in_array($route->getName(), ['login', 'login.store', 'brand.logo'], true)
                 && ! str_starts_with((string) $route->getName(), 'api.public.')
                 && ! str_starts_with((string) $route->getName(), 'cron.') // guarded by CRON_KEY instead of sign-in
         ));
