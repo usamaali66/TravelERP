@@ -28,6 +28,7 @@ return [
         'notifications.*',
         'password.*',
         'api.public.*',
+        'brand.*',
         'cron.*',
     ],
 

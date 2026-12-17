@@ -45,13 +45,7 @@ final class Branding
     /** The logo's web address, for an invoice pasted into an e-mail. */
     public static function emailLogoUrl(): string
     {
-        $uploaded = Settings::string('company_logo');
-
-        if ($uploaded !== '' && in_array(self::extension($uploaded), ['png', 'jpg', 'jpeg'], true)) {
-            return asset('storage/'.$uploaded);
-        }
-
-        return asset('assets/img/company-logo.png');
+        return route('brand.logo');
     }
 
     public static function name(): string

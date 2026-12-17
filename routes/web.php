@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
+use App\Http\Controllers\BrandLogoController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
@@ -14,6 +15,11 @@ Route::middleware('guest')->group(function (): void {
     Route::get('login', [LoginController::class, 'create'])->name('login');
     Route::post('login', [LoginController::class, 'store'])->name('login.store');
 });
+
+/*
+| The company logo, open to everyone: an invoice pasted into an e-mail shows it in the customer's mail program.
+*/
+Route::get('brand/logo', BrandLogoController::class)->name('brand.logo');
 
 /*
 | Signed-in pages that need no feature switch (listed under "always" in config/permissions.php).

@@ -4,6 +4,7 @@ All notable changes. When the client asks for a change: follow `docs/ADJUSTING.m
 
 ## Client changes — 2026-12-16
 
+- **Logo in the e-mail copy** is served by the portal (`/brand/logo`), not from a file in the public folder, so it shows whichever folder the host serves.
 - **Invoice preview:** new **Copy for e-mail** button. It copies the invoice laid out for Outlook and webmail, so it can be pasted straight into a message.
 - **Counting by booking date:** targets, dashboard totals, performance, salary profit and top destinations count a booking in the month it was booked, not the month it was issued. Only Issued and Clear bookings count, as before. The supplier ledger still goes by issue date.
 - **Fixed: timed Discord messages were lost.** Reminders and reports run by the cron URL were marked as sent but never posted. They are now posted at once.

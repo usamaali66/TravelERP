@@ -85,8 +85,14 @@ test('the invoice preview offers a copy laid out for e-mail', function () {
     $page = $this->get(route('sales.bookings.invoice', $booking->id))->assertOk()->assertSee('Copy for e-mail');
     preg_match('~<template id="email-copy">(.*?)</template>~s', (string) $page->getContent(), $copy);
 
-    expect($copy[1])->toContain('Mail Customer')->toContain($booking->invoice_no)->toContain('assets/img/company-logo.png')
+    expect($copy[1])->toContain('Mail Customer')->toContain($booking->invoice_no)->toContain(route('brand.logo'))
         ->toContain('width="680"')
         // E-mail programs drop style sheets, and the customer never sees what the trip cost us.
         ->not->toContain('<style')->not->toContain(' class=')->not->toContain('98,765.43')->not->toContain('54,321.09');
+})->group('INV-01');
+
+test('the logo in a pasted invoice is a picture anyone can open', function () {
+    $response = $this->get(route('brand.logo'))->assertOk();
+
+    expect($response->headers->get('content-type'))->toStartWith('image/png');
 })->group('INV-01');
