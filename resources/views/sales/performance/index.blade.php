@@ -24,7 +24,7 @@
                 <label class="c-filter"><span>To</span><input type="date" name="to" value="{{ request('to') }}"></label>
             </span>
             <x-button type="submit" variant="secondary" icon="filter">Apply</x-button>
-            <span class="muted" style="margin-left:auto">Counted by booking date: {{ $totals['bookings'] }} issued · {{ money($totals['profit']) }} profit</span>
+            <span class="muted" style="margin-left:auto">Bookings by booking date, profit by issue date: {{ $totals['bookings'] }} bookings · {{ money($totals['profit']) }} profit</span>
         </form>
 
         <x-table :rows="collect($rows)" empty="No agents to show" minWidth="1050">

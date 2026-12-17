@@ -37,18 +37,19 @@ class DashboardService
         [$from, $to] = $this->month(0);
         [$previousFrom, $previousTo] = $this->month(1);
 
-        $current = $this->scoped($user)->whereBetween('created_at', [$from, $to])->issuedOrClear();
-        $previous = $this->scoped($user)->whereBetween('created_at', [$previousFrom, $previousTo])->issuedOrClear();
+        $current = $this->scoped($user)->whereBetween('issued_at', [$from, $to])->issuedOrClear();
+        $previous = $this->scoped($user)->whereBetween('issued_at', [$previousFrom, $previousTo])->issuedOrClear();
 
         $sale = (string) (clone $current)->sum('sale_price');
         $profit = (string) (clone $current)->sum('profit');
         $count = (clone $current)->count();
+        $booked = $this->scoped($user)->whereBetween('created_at', [$from, $to])->issuedOrClear()->count();
         $previousSale = (string) (clone $previous)->sum('sale_price');
 
         return [
             'sale' => Money::round($sale),
             'profit' => Money::round($profit),
-            'count' => $count,
+            'count' => $booked,
             'margin' => Money::percent($profit, $sale),
             'average_profit' => $count > 0 ? Money::round(Money::div($profit, (string) $count)) : '0.00',
             'change' => $this->change($sale, $previousSale),
@@ -96,22 +97,25 @@ class DashboardService
         [$from, $to] = $this->month(0);
         [$previousFrom, $previousTo] = $this->month(1);
 
-        $now = $this->scoped($user)->whereBetween('created_at', [$from, $to])->issuedOrClear();
-        $before = $this->scoped($user)->whereBetween('created_at', [$previousFrom, $previousTo])->issuedOrClear();
-
-        $customers = (clone $now)->whereNotNull('customer_id')->distinct()->count('customer_id');
-        $customersBefore = (clone $before)->whereNotNull('customer_id')->distinct()->count('customer_id');
+        $now = $this->scoped($user)->whereBetween('issued_at', [$from, $to])->issuedOrClear();
+        $before = $this->scoped($user)->whereBetween('issued_at', [$previousFrom, $previousTo])->issuedOrClear();
 
         $returning = $this->returningShare($user, $from, $to);
         $returningBefore = $this->returningShare($user, $previousFrom, $previousTo);
 
         $countNow = (clone $now)->count();
         $countBefore = (clone $before)->count();
+        $bookedNow = $this->scoped($user)->whereBetween('created_at', [$from, $to])->issuedOrClear();
+        $bookedBefore = $this->scoped($user)->whereBetween('created_at', [$previousFrom, $previousTo])->issuedOrClear();
+        $madeNow = (clone $bookedNow)->count();
+        $madeBefore = (clone $bookedBefore)->count();
+        $customers = (clone $bookedNow)->whereNotNull('customer_id')->distinct()->count('customer_id');
+        $customersBefore = (clone $bookedBefore)->whereNotNull('customer_id')->distinct()->count('customer_id');
         $averageNow = $countNow > 0 ? (float) Money::round(Money::div((string) (clone $now)->sum('profit'), (string) $countNow)) : 0.0;
         $averageBefore = $countBefore > 0 ? (float) Money::round(Money::div((string) (clone $before)->sum('profit'), (string) $countBefore)) : 0.0;
 
         return [
-            'bookings' => ['value' => $countNow, 'change' => $this->change($countNow, $countBefore)],
+            'bookings' => ['value' => $madeNow, 'change' => $this->change($madeNow, $madeBefore)],
             'customers' => ['value' => $customers, 'change' => $this->change($customers, $customersBefore)],
             'returning' => ['value' => $returning, 'change' => $this->change($returning, $returningBefore)],
             'average_profit' => ['value' => $averageNow, 'change' => $this->change($averageNow, $averageBefore)],
@@ -385,7 +389,7 @@ class DashboardService
 
     /**
      * The Creator's view of this month: every booking in the business, not one person's target.
-     * Both go by the booking date: everything booked this month, and the part of it already Issued or Clear.
+     * "Made" counts bookings created this month; "issued" those that already count towards profit and targets.
      *
      * @return array{sales: string, bookings: int, profit: string, issuedSales: string, issuedBookings: int, issuedProfit: string}
      */
@@ -394,7 +398,7 @@ class DashboardService
         [$from, $to] = $this->month(0);
 
         $made = $this->scoped($user)->whereBetween('created_at', [$from, $to]);
-        $issued = (clone $made)->issuedOrClear();
+        $issued = $this->scoped($user)->whereBetween('issued_at', [$from, $to])->issuedOrClear();
 
         return [
             'sales' => Money::round((string) (clone $made)->sum('sale_price')),
@@ -446,13 +450,13 @@ class DashboardService
     {
         $zone = Settings::timezone();
         $rows = $this->scoped($user)
-            ->whereBetween('created_at', [$monthStart->copy()->utc(), $monthStart->copy()->endOfMonth()->utc()])
+            ->whereBetween('issued_at', [$monthStart->copy()->utc(), $monthStart->copy()->endOfMonth()->utc()])
             ->issuedOrClear()
-            ->get(['created_at', 'profit']);
+            ->get(['issued_at', 'profit']);
 
         $days = [];
         foreach ($rows as $row) {
-            $day = (int) $row->created_at->copy()->timezone($zone)->day;
+            $day = (int) $row->issued_at->copy()->timezone($zone)->day;
             $days[$day] = Money::round(Money::add($days[$day] ?? '0', $row->profit));
         }
         // dd($days);
@@ -465,7 +469,7 @@ class DashboardService
      */
     private function returningShare(User $user, Carbon $from, Carbon $to): float
     {
-        $period = $this->scoped($user)->whereBetween('created_at', [$from, $to])->whereNotNull('customer_id')->issuedOrClear();
+        $period = $this->scoped($user)->whereBetween('issued_at', [$from, $to])->whereNotNull('customer_id')->issuedOrClear();
         $total = (clone $period)->count();
 
         if ($total === 0) {

@@ -90,9 +90,9 @@ test('only one open advance per person', function () {
 
 test('the profit bonus is offered when the month profit reaches the threshold', function () {
     $agent = userWithRole('agent', ['basic_salary' => 40000, 'security_amount' => 0]);
-    // Booked in March, issued later: it counts for March, the month it was booked.
-    Booking::factory()->ownedBy($agent)->stage(BookingStage::Issued)->create(['profit' => '520.00', 'issued_at' => '2026-04-02 10:00:00'])
-        ->forceFill(['created_at' => '2026-03-10 10:00:00'])->saveQuietly();
+    // Opened in February, issued in March: it counts for March.
+    Booking::factory()->ownedBy($agent)->stage(BookingStage::Issued)->create(['profit' => '520.00', 'issued_at' => '2026-03-10 10:00:00'])
+        ->forceFill(['created_at' => '2026-02-10 10:00:00'])->saveQuietly();
 
     $preview = app(PayrollService::class)->preview($agent, 2026, 3, ['add_profit_bonus' => true]);
     expect($preview['profit'])->toBe('520.00')->and($preview['bonus_reached'])->toBeTrue()->and($preview['total_in'])->toBe('50000.00');

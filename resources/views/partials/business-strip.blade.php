@@ -6,7 +6,7 @@
     </div>
     <table class="business-table">
         <thead>
-            <tr><th scope="col"><span class="sr-only">Figure</span></th><th scope="col" class="num">All bookings</th><th scope="col" class="num">Of these, issued</th></tr>
+            <tr><th scope="col"><span class="sr-only">Figure</span></th><th scope="col" class="num">Booked this month</th><th scope="col" class="num">Issued this month</th></tr>
         </thead>
         <tbody>
             @foreach ([
@@ -22,5 +22,5 @@
             @endforeach
         </tbody>
     </table>
-    <p class="muted business-note">Counted by booking date. Issued bookings are the ones that count towards targets.</p>
+    <p class="muted business-note">Issued bookings are the ones that count towards targets.</p>
 </section>

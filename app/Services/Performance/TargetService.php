@@ -41,10 +41,11 @@ class TargetService
 
         $target = $this->inForce($user->id, $month->copy()->endOfMonth());
 
-        $bookings = Booking::query()->where('created_by', $user->id)->whereBetween('created_at', [$from, $to])
+        $bookings = Booking::query()->where('created_by', $user->id)->whereBetween('issued_at', [$from, $to])
             ->issuedOrClear();
         $profit = Money::round((string) (clone $bookings)->sum('profit'));
-        $count = (clone $bookings)->count();
+        // Bookings go by the month they were made, profit by the month they were issued.
+        $count = Booking::query()->where('created_by', $user->id)->whereBetween('created_at', [$from, $to])->issuedOrClear()->count();
 
         $targetProfit = $target?->target_profit_gbp;
         $targetBookings = $target?->target_bookings;

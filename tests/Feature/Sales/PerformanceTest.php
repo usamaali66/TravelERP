@@ -99,21 +99,62 @@ test('the graph has one point per day for a month and one per month for 6 months
         ->and(count($service->graph($agent, 'year', 'bookings')['labels']))->toBe(12);
 })->group('GRF-01', 'GRF-02');
 
-test('the performance board and graph count a file in the month it was booked, not the month it was issued', function () {
+test('a file counts as a booking in the month it was made and its profit in the month it was issued', function () {
     $this->travelTo(Carbon::parse('2026-04-10 12:00:00', company_tz()));
     $agent = userWithRole('agent');
     Booking::factory()->ownedBy($agent)->stage(BookingStage::Issued)->create([
         'profit' => '150.00', 'created_at' => '2026-03-20 12:00:00', 'issued_at' => '2026-04-02 12:00:00',
     ]);
     $service = app(PerformanceService::class);
+    $targets = app(TargetService::class);
 
     $april = $service->figures($agent, ...$service->range('month'));
     $march = $service->figures($agent, ...$service->range('last_month'));
-    expect($march['bookings'])->toBe(1)->and($march['profit'])->toBe('150.00')
-        ->and($april['bookings'])->toBe(0)->and($april['profit'])->toBe('0.00')
-        ->and(app(TargetService::class)->progress($agent)['bookings'])->toBe(0)
-        ->and($service->graph($agent, '6months', 'profit')['values'])->toBe([0.0, 0.0, 0.0, 0.0, 150.0, 0.0]);
+    expect($april['bookings'])->toBe(0)->and($april['profit'])->toBe('150.00')
+        ->and($march['bookings'])->toBe(1)->and($march['profit'])->toBe('0.00')
+        ->and($targets->progress($agent)['bookings'])->toBe(0)->and($targets->progress($agent)['profit'])->toBe('150.00')
+        ->and($service->graph($agent, '6months', 'bookings')['values'])->toBe([0.0, 0.0, 0.0, 0.0, 1.0, 0.0])
+        ->and($service->graph($agent, '6months', 'profit')['values'])->toBe([0.0, 0.0, 0.0, 0.0, 0.0, 150.0]);
 })->group('PRF-01', 'GRF-02', 'TGT-05');
+
+test('the dashboard counts a booking in its booking month and takes its profit in the issue month', function () {
+    $this->travelTo(Carbon::parse('2026-12-16 12:00:00', company_tz()));
+    $agent = userWithRole('agent');
+    // Made in December and issued in December.
+    Booking::factory()->ownedBy($agent)->stage(BookingStage::Issued)->create(['sale_price' => '149.00', 'profit' => '10.00', 'created_at' => '2026-12-03 10:00:00', 'issued_at' => '2026-12-04 10:00:00']);
+    // Made in November, issued in December: its profit is December's, it is not a December booking.
+    Booking::factory()->ownedBy($agent)->stage(BookingStage::Clear)->create(['sale_price' => '1059.00', 'profit' => '51.21', 'created_at' => '2026-11-20 10:00:00', 'issued_at' => '2026-12-05 10:00:00']);
+    $dashboard = app(DashboardService::class);
+
+    expect($dashboard->sales($agent)['count'])->toBe(1)
+        ->and($dashboard->sales($agent)['profit'])->toBe('61.21')
+        ->and($dashboard->tiles($agent)['bookings']['value'])->toBe(1)
+        ->and(app(TargetService::class)->progress($agent)['bookings'])->toBe(1)
+        ->and(app(TargetService::class)->progress($agent)['profit'])->toBe('61.21');
+})->group('NAV-07', 'TGT-03');
+
+test('moving a file back to Booking clears its issue date and issuing it again sets it', function () {
+    $this->travelTo(Carbon::parse('2026-12-03 12:00:00', company_tz()));
+    $leader = actingAsRole('team-leader');
+    $agent = userWithRole('agent', ['reports_to_id' => $leader->id]);
+    $booking = Booking::factory()->ownedBy($agent)->create(['profit' => '150.00']);
+    $url = route('sales.bookings.stage', $booking->id);
+
+    $this->post($url, ['stage' => 'issued'])->assertSessionHasNoErrors();
+    expect($booking->fresh()->issued_at->equalTo(Carbon::parse('2026-12-03 12:00:00', company_tz())))->toBeTrue();
+    expect(app(TargetService::class)->progress($agent)['profit'])->toBe('150.00');
+
+    $this->post($url, ['stage' => 'booking'])->assertSessionHasNoErrors();
+    expect($booking->fresh()->issued_at)->toBeNull();
+    expect(app(TargetService::class)->progress($agent)['profit'])->toBe('0.00')->and(app(TargetService::class)->progress($agent)['bookings'])->toBe(0);
+
+    $this->travelTo(Carbon::parse('2026-12-08 09:00:00', company_tz()));
+    $this->flushSession();
+    $this->actingAs($leader); // five days later the idle sign-out would have ended the session
+    $this->post($url, ['stage' => 'issued'])->assertSessionHasNoErrors();
+    expect($booking->fresh()->issued_at->equalTo(Carbon::parse('2026-12-08 09:00:00', company_tz())))->toBeTrue();
+    expect(app(TargetService::class)->progress($agent)['profit'])->toBe('150.00')->and(app(TargetService::class)->progress($agent)['bookings'])->toBe(1);
+})->group('TGT-03', 'BKG-19');
 
 test('top destinations count one airport once, however it was typed', function () {
     $user = userWithRole('creator');
@@ -177,7 +218,7 @@ test('the creator sets targets, agents cannot, and a change keeps the history', 
     $this->assertDatabaseHas('audit_logs', ['event' => 'created', 'auditable_type' => (new AgentTarget)->getMorphClass()]);
 })->group('TGT-02', 'TGT-04');
 
-test('a cleared file keeps counting for the month it was booked, not the month it was cleared', function () {
+test('a cleared file keeps counting for the month it was issued, not the month it was cleared', function () {
     $this->travelTo(Carbon::parse('2026-03-20 12:00:00', company_tz()));
     $leader = actingAsRole('team-leader');
     $agent = userWithRole('agent', ['reports_to_id' => $leader->id]);

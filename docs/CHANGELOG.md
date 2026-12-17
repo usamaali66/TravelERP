@@ -6,7 +6,7 @@ All notable changes. When the client asks for a change: follow `docs/ADJUSTING.m
 
 - **Logo in the e-mail copy** is served by the portal (`/brand/logo`), not from a file in the public folder, so it shows whichever folder the host serves.
 - **Invoice preview:** new **Copy for e-mail** button. It copies the invoice laid out for Outlook and webmail, so it can be pasted straight into a message.
-- **Counting by booking date:** targets, dashboard totals, performance, salary profit and top destinations count a booking in the month it was booked, not the month it was issued. Only Issued and Clear bookings count, as before. The supplier ledger still goes by issue date.
+- **Bookings and profit are counted separately:** the bookings count (dashboard, targets, performance, top destinations) goes by the month the booking was made, while profit and sales go by the month it was issued, also when it is Clear now. Moving a booking back to Booking clears its issue date; issuing it again sets it. Only Issued and Clear bookings count.
 - **Fixed: timed Discord messages were lost.** Reminders and reports run by the cron URL were marked as sent but never posted. They are now posted at once.
 - **Creator dashboard:** the top card shows the whole business this month (total sales, bookings, profit, and how much of each is issued) in place of the Creator's own target, and the Total Sales card shows overall (all-time) figures. Everyone else still sees their own.
 - **Dashboard:** "Today's Booking" is now **New Bookings**: the bookings created in a month, with the current month first and earlier months one click away.

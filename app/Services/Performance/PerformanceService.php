@@ -120,7 +120,7 @@ class PerformanceService
     public function figures(User $agent, Carbon $from, Carbon $to): array
     {
         $issued = $this->issued($agent, $from, $to);
-        $count = (clone $issued)->count();
+        $count = $this->made($agent, $from, $to)->count();
         $sale = (string) (clone $issued)->sum('sale_price');
         $profit = (string) (clone $issued)->sum('profit');
         // Conversion is about inquiries becoming bookings, so it goes by the day the booking was made.
@@ -205,11 +205,21 @@ class PerformanceService
     }
 
     /**
-     * The agent's bookings made in the period that are Issued or Clear, the same rule the targets use.
+     * The agent's files issued in the period (Issued, or Clear since), the same rule the targets use.
      *
      * @return Builder<Booking>
      */
     private function issued(User $agent, Carbon $from, Carbon $to): Builder
+    {
+        return Booking::query()->where('created_by', $agent->id)->issuedOrClear()->whereBetween('issued_at', [$from, $to]);
+    }
+
+    /**
+     * The agent's bookings made in the period that are Issued or Clear: the bookings count, as the targets use it.
+     *
+     * @return Builder<Booking>
+     */
+    private function made(User $agent, Carbon $from, Carbon $to): Builder
     {
         return Booking::query()->where('created_by', $agent->id)->issuedOrClear()->whereBetween('created_at', [$from, $to]);
     }
@@ -219,7 +229,7 @@ class PerformanceService
         $query = $this->issued($agent, $from, $to);
 
         return match ($metric) {
-            'bookings' => (string) $query->count(),
+            'bookings' => (string) $this->made($agent, $from, $to)->count(),
             'sale' => (string) $query->sum('sale_price'),
             default => (string) $query->sum('profit'),
         };
