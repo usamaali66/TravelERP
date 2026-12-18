@@ -60,7 +60,7 @@
                     <div class="alert-tools" data-alert-tools>
                         <small data-alert-state>Payment alerts</small>
                         <button type="button" class="secondary-button btn-sm" data-alert-enable hidden>Turn on desktop alerts</button>
-                        <button type="button" class="secondary-button btn-sm" data-alert-test>Test sound</button>
+                        <button type="button" class="secondary-button btn-sm" data-alert-test hidden>Test sound</button>
                     </div>
                 @endif
                 <a class="popover-footer text-link" href="{{ route('notifications.index') }}">
