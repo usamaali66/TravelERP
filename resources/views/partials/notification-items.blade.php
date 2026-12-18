@@ -1,6 +1,6 @@
 @forelse ($notifications as $notification)
     @php($data = $notification->data)
-    <a @class(['header-notification', 'is-unread' => $notification->read_at === null]) href="{{ route('notifications.open', $notification->id) }}">
+    <a @class(['header-notification', 'is-unread' => $notification->read_at === null, 'is-priority' => ($data['priority'] ?? false) && $notification->read_at === null]) href="{{ route('notifications.open', $notification->id) }}">
         <span @class(['icon-tile', $data['tile'] ?? 'tile-info'])><x-icon :name="$data['icon'] ?? 'bell'" /></span>
         <span>
             <strong>{{ $data['title'] ?? 'Notification' }}</strong>

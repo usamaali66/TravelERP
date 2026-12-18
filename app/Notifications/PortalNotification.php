@@ -9,7 +9,8 @@ use Illuminate\Notifications\Notification;
 
 /**
  * One class for every in-app notification (the bell). The "kind" tells them apart:
- * due_payment_alert, flight_reminder, followup_overdue, inquiry_assigned, booking_assigned, target_approaching, follow_up_assigned.
+ * due_payment_alert, flight_reminder, followup_overdue, inquiry_assigned, booking_assigned, target_approaching, follow_up_assigned,
+ * payment_added (admin only, prominent: pop-up, sound and desktop alert).
  * Each kind is also posted to its Discord channel (DISCORD_CHANNELS).
  */
 class PortalNotification extends Notification
@@ -28,6 +29,8 @@ class PortalNotification extends Notification
 
     public const FOLLOWUP_ASSIGNED = 'follow_up_assigned';
 
+    public const PAYMENT_ADDED = 'payment_added';
+
     /** @var array<string, array{0: string, 1: string, 2: string}> kind => [label, icon, tile] */
     public const KINDS = [
         self::DUE_PAYMENT => ['Payment due', 'card', 'tile-danger'],
@@ -37,7 +40,11 @@ class PortalNotification extends Notification
         self::BOOKING_ASSIGNED => ['File assigned', 'plane', 'tile-info'],
         self::TARGET_APPROACHING => ['Target approaching', 'target', 'tile-success'],
         self::FOLLOWUP_ASSIGNED => ['Follow-up assigned', 'phone', 'tile-warning'],
+        self::PAYMENT_ADDED => ['Payment received', 'card', 'tile-success'],
     ];
+
+    /** Kinds shown prominently: a pop-up, a sound and a desktop alert, not just a line in the bell. */
+    public const PRIORITY_KINDS = [self::PAYMENT_ADDED];
 
     /**
      * Discord channel of each kind. Left out because they are posted elsewhere: flight reminders (ReminderService),
@@ -60,6 +67,7 @@ class PortalNotification extends Notification
         self::BOOKING_ASSIGNED => '📁',
         self::TARGET_APPROACHING => '🎯',
         self::FOLLOWUP_ASSIGNED => '📞',
+        self::PAYMENT_ADDED => '💷',
     ];
 
     /**
@@ -112,6 +120,7 @@ class PortalNotification extends Notification
             'url' => $this->url,
             'icon' => $icon,
             'tile' => $tile,
+            'priority' => in_array($this->kind, self::PRIORITY_KINDS, true),
             ...$this->extra,
         ];
     }

@@ -56,6 +56,13 @@
                 <div class="header-notification-list" data-notification-list>
                     @include('partials.notification-items', ['notifications' => $shellNotifications])
                 </div>
+                @if ($shellUser->isCreator())
+                    <div class="alert-tools" data-alert-tools>
+                        <small data-alert-state>Payment alerts</small>
+                        <button type="button" class="secondary-button btn-sm" data-alert-enable hidden>Turn on desktop alerts</button>
+                        <button type="button" class="secondary-button btn-sm" data-alert-test>Test sound</button>
+                    </div>
+                @endif
                 <a class="popover-footer text-link" href="{{ route('notifications.index') }}">
                     <span>See all notifications</span>
                     <x-icon name="arrow-right" />

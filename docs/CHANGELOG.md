@@ -2,6 +2,10 @@
 
 All notable changes. When the client asks for a change: follow `docs/ADJUSTING.md`, add a test, update `docs/REQUIREMENTS.md` and add a line here.
 
+## Client changes — 2026-12-18
+
+- **Payment alerts for the admin:** when a payment is added, every admin (Creator role) gets a prominent notification: a green pop-up with an Open bank reconciliation button, a short aircraft cabin chime and a desktop notification, plus a highlighted row in the bell. It links to the payment in Bank reconciliation, where the receipt is highlighted. Agents and the person who added the payment do not get it. The bell has Turn on desktop alerts and Test sound.
+
 ## Client changes — 2026-12-16
 
 - **Logo in the e-mail copy** is served by the portal (`/brand/logo`), not from a file in the public folder, so it shows whichever folder the host serves.

@@ -6,6 +6,10 @@
         <meta name="yf-badge-url" content="{{ route('sales.bookings.badge') }}">
     @endif
     <meta name="yf-feed-url" content="{{ route('notifications.feed') }}">
+    @if ($shellUser->isCreator())
+        <meta name="yf-priority-poll" content="20">
+        <meta name="yf-alert-icon" content="{{ route('brand.logo') }}">
+    @endif
     @stack('head')
 </head>
 <body @class(['anim-off' => $shellAnimOff])>

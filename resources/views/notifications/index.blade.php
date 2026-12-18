@@ -24,7 +24,7 @@
             </x-slot:head>
             @foreach ($notifications as $notification)
                 @php($data = $notification->data)
-                <tr>
+                <tr @class(['row-priority' => ($data['priority'] ?? false) && $notification->read_at === null])>
                     <td>
                         <a class="c-record-name" href="{{ route('notifications.open', $notification->id) }}">
                             <span @class(['icon-tile', $data['tile'] ?? 'tile-info'])><x-icon :name="$data['icon'] ?? 'bell'" /></span>

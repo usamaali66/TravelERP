@@ -221,6 +221,143 @@
   var skeletonRow = '<div class="header-notification" aria-hidden="true"><span class="icon-tile skeleton"></span>' +
     '<span><strong class="skeleton">Loading notification</strong><small class="skeleton">Loading the latest notifications</small></span></div>';
 
+  /* ---------- Prominent alerts (a payment was added): pop-up, travel chime and desktop notification ---------- */
+  var alertsSeenKey = 'yf-alerts-seen';
+  var chimeWaiting = false;
+  var audioContext = null;
+
+  function seenAlerts() {
+    try { return JSON.parse(localStorage.getItem(alertsSeenKey) || '[]'); } catch (e) { return []; }
+  }
+  function rememberAlert(id) {
+    try {
+      var seen = seenAlerts();
+      seen.push(id);
+      localStorage.setItem(alertsSeenKey, JSON.stringify(seen.slice(-60)));
+    } catch (e) { /* private mode: the pop-up can come back after a reload, nothing worse */ }
+  }
+
+  /** The "bing-bong" of an aircraft cabin chime: two soft bell tones, the second lower and longer. */
+  function playChime() {
+    var Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) { return; }
+    try {
+      audioContext = audioContext || new Context();
+      if (audioContext.state === 'suspended') { audioContext.resume(); }
+      if (audioContext.state !== 'running') { chimeWaiting = true; return; }
+      var start = audioContext.currentTime + 0.05;
+      [[987.77, 0, 0.9], [783.99, 0.42, 1.5]].forEach(function (note) {
+        [[1, 0.34], [2, 0.09], [3, 0.03]].forEach(function (part) {
+          var osc = audioContext.createOscillator();
+          var gain = audioContext.createGain();
+          var at = start + note[1];
+          osc.type = 'sine';
+          osc.frequency.value = note[0] * part[0];
+          gain.gain.setValueAtTime(0.0001, at);
+          gain.gain.exponentialRampToValueAtTime(part[1], at + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, at + note[2]);
+          osc.connect(gain);
+          gain.connect(audioContext.destination);
+          osc.start(at);
+          osc.stop(at + note[2] + 0.05);
+        });
+      });
+      chimeWaiting = false;
+    } catch (e) { /* no sound device: the pop-up still shows */ }
+  }
+  YF.playChime = playChime;
+
+  function alertStack() {
+    var stack = document.querySelector('.payment-alerts');
+    if (!stack) {
+      stack = document.createElement('div');
+      stack.className = 'payment-alerts';
+      stack.setAttribute('role', 'alert');
+      document.body.appendChild(stack);
+    }
+    return stack;
+  }
+
+  function showAlertBanner(item) {
+    var el = document.createElement('div');
+    el.className = 'payment-alert';
+    el.innerHTML =
+      '<span class="payment-alert-icon" aria-hidden="true">' + (anim.planeSvg || '') + '</span>' +
+      '<div class="payment-alert-body"><strong>' + escapeHtml(item.title) + '</strong><p>' + escapeHtml(item.message) + '</p>' +
+      '<div class="payment-alert-actions"><a class="primary-button btn-sm" href="' + escapeHtml(item.url) + '">Open bank reconciliation</a>' +
+      '<button type="button" class="secondary-button btn-sm" data-dismiss>Dismiss</button></div></div>';
+    el.querySelector('[data-dismiss]').addEventListener('click', function () { el.remove(); });
+    alertStack().appendChild(el);
+  }
+
+  function showDesktopAlert(item) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') { return; }
+    try {
+      var note = new Notification(item.title, { body: item.message, icon: meta('yf-alert-icon') || undefined, tag: 'yf-' + item.id, requireInteraction: true });
+      note.onclick = function () { window.focus(); window.location.href = item.url; note.close(); };
+    } catch (e) { /* some browsers only allow it from a service worker: the pop-up still shows */ }
+  }
+
+  /** Called with every feed answer: announce what has not been announced yet in this browser. */
+  function announceAlerts(alerts) {
+    if (!Array.isArray(alerts)) { return; }
+    var seen = seenAlerts();
+    var fresh = alerts.filter(function (item) { return seen.indexOf(item.id) === -1 && item.age <= 3600; });
+    if (fresh.length === 0) { return; }
+    fresh.slice().reverse().forEach(function (item) {
+      rememberAlert(item.id);
+      showAlertBanner(item);
+      showDesktopAlert(item);
+    });
+    playChime();
+  }
+
+  function initAlertTools() {
+    var tools = document.querySelector('[data-alert-tools]');
+    if (!tools) { return; }
+    var state = tools.querySelector('[data-alert-state]');
+    var enable = tools.querySelector('[data-alert-enable]');
+
+    function refresh() {
+      var supported = 'Notification' in window;
+      var permission = supported ? Notification.permission : 'denied';
+      enable.hidden = permission !== 'default';
+      state.textContent = !supported ? 'This browser cannot show desktop alerts.'
+        : permission === 'granted' ? 'Desktop alerts are on.'
+        : permission === 'denied' ? 'Desktop alerts are blocked in the browser settings.'
+        : 'Desktop alerts are off.';
+    }
+    enable.addEventListener('click', function () {
+      if ('Notification' in window) { Notification.requestPermission().then(refresh, refresh); }
+      playChime();
+    });
+    tools.querySelector('[data-alert-test]').addEventListener('click', function () {
+      playChime();
+      showDesktopAlert({ id: 'test-' + Date.now(), title: 'Payment received · test', message: 'This is how a payment alert will look.', url: window.location.href });
+    });
+    refresh();
+  }
+
+  function initPriorityAlerts() {
+    var seconds = parseInt(meta('yf-priority-poll') || '0', 10);
+    if (!seconds || !meta('yf-feed-url')) { return; }
+    initAlertTools();
+
+    // Browsers keep a sound silent until the person has clicked on the page once: play the waiting chime then.
+    var unlock = function () {
+      if (chimeWaiting) { playChime(); }
+      if (window.Notification && Notification.permission === 'default' && !localStorage.getItem('yf-alerts-asked')) {
+        try { localStorage.setItem('yf-alerts-asked', '1'); } catch (e) { /* ignore */ }
+        Notification.requestPermission();
+      }
+    };
+    document.addEventListener('click', unlock, { once: true });
+    document.addEventListener('keydown', function () { if (chimeWaiting) { playChime(); } }, { once: true });
+
+    // Not paused in a background tab: this is the alert the admin must not miss.
+    setInterval(function () { loadFeed(false); }, seconds * 1000);
+    loadFeed(false);
+  }
   /** Load the bell feed; with showSkeleton, shimmer rows stand in while it loads. */
   function loadFeed(showSkeleton) {
     var feedUrl = meta('yf-feed-url');
@@ -238,6 +375,7 @@
         if (setCount(el, res.data.unread || 0) && bell) { anim.restart(bell, 'is-ringing'); }
       });
       if (list && typeof res.data.html === 'string') { list.innerHTML = res.data.html; if (YF.anim.refresh) { YF.anim.refresh(list); } }
+      announceAlerts(res.data.alerts);
     });
   }
 
@@ -322,6 +460,7 @@
     document.querySelectorAll('[data-toggle-target]').forEach(applyToggle);
     initClock();
     initPolling();
+    initPriorityAlerts();
 
     // Server-rendered toasts (session flash) are shown by the same function.
     document.querySelectorAll('[data-flash]').forEach(function (node) {

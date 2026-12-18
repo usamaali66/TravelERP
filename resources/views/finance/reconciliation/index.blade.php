@@ -112,7 +112,7 @@
                 <x-table :rows="$receipts" empty="All receipts matched" minWidth="480">
                     <x-slot:head><x-th>Date</x-th><x-th>Booking</x-th><x-th numeric>GBP</x-th><x-th>Method</x-th></x-slot:head>
                     @foreach ($receipts as $payment)
-                        <tr class="pulse-soft"><td>{{ fmt_date($payment->paid_at) }}</td><td>{{ $payment->booking?->invoice_no }}</td><td class="num">{{ money($payment->amount_gbp) }}</td><td>{{ lookup_label('payment_methods', $payment->method) }}</td></tr>
+                        <tr class="pulse-soft" id="receipt-{{ $payment->id }}"><td>{{ fmt_date($payment->paid_at) }}</td><td>{{ $payment->booking?->invoice_no }}</td><td class="num">{{ money($payment->amount_gbp) }}</td><td>{{ lookup_label('payment_methods', $payment->method) }}</td></tr>
                     @endforeach
                 </x-table>
             </x-card>

@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Notifications\PortalNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\View\View;
 
 /**
@@ -47,7 +49,31 @@ class NotificationController extends Controller
         return response()->json([
             'unread' => $user->unreadNotifications()->count(),
             'html' => view('partials.notification-items', ['notifications' => $user->notifications()->limit(10)->get()])->render(),
+            'alerts' => $this->alerts($user),
         ]);
+    }
+
+    /**
+     * The unread prominent notifications (payments added), for the pop-up, the sound and the desktop alert.
+     *
+     * @return list<array{id: string, title: string, message: string, url: string, age: int}>
+     */
+    private function alerts(User $user): array
+    {
+        return $user->unreadNotifications()
+            ->where('data', 'like', '%"priority":true%')
+            ->latest()
+            ->limit(5)
+            ->get()
+            ->map(fn (DatabaseNotification $item): array => [
+                'id' => $item->id,
+                'title' => (string) ($item->data['title'] ?? 'Notification'),
+                'message' => (string) ($item->data['message'] ?? ''),
+                'url' => route('notifications.open', $item->id),
+                'age' => (int) $item->created_at->diffInSeconds(now(), true),
+            ])
+            ->values()
+            ->all();
     }
 
     /**

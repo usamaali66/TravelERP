@@ -6,13 +6,16 @@ use App\Mail\PaymentReceiptMail;
 use App\Mail\PaymentRequestMail;
 use App\Models\Booking;
 use App\Models\BookingPayment;
+use App\Models\Role;
 use App\Models\User;
+use App\Notifications\PortalNotification;
 use App\Services\Currency\CurrencyService;
 use App\Services\Currency\RateService;
 use App\Services\Mail\CustomerMailer;
 use App\Services\Mail\MailResult;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Customer payments. There is no payment API: the portal only records where each payment came
@@ -38,11 +41,41 @@ class PaymentService
             return $payment;
         });
 
+        $this->alertAdmins($payment, $booking, $receiver);
+
         if ($sendReceipt) {
             $this->sendReceipt($payment);
         }
 
         return $payment;
+    }
+
+    /**
+     * Tell the admins (the Creator role) that a payment was added, with a link to match it in Bank reconciliation.
+     * The person who added it is not told about their own work. A problem here never undoes or blocks the payment.
+     */
+    private function alertAdmins(BookingPayment $payment, Booking $booking, User $receiver): void
+    {
+        try {
+            $amount = money($payment->amount, $payment->currency);
+            $customer = trim((string) $booking->customer_name);
+            $message = $receiver->name.' added '.$amount.' ('.lookup_label('payment_methods', $payment->method).') to '.$booking->invoice_no
+                .($customer !== '' ? ' · '.$customer : '').'. Bank reconciliation: not matched to a bank statement line yet.';
+
+            User::query()->active()
+                ->whereHas('role', fn ($query) => $query->where('slug', Role::CREATOR))
+                ->whereKeyNot($receiver->id)
+                ->get()
+                ->each(fn (User $admin) => $admin->notify(new PortalNotification(
+                    PortalNotification::PAYMENT_ADDED,
+                    'Payment received · '.$amount,
+                    $message,
+                    route('finance.reconciliation.index').'#receipt-'.$payment->id,
+                    ['payment_id' => $payment->id, 'booking_id' => $booking->id, 'booking_url' => route('sales.bookings.show', $booking->id)],
+                )));
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /**
